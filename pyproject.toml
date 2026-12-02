@@ -1,0 +1,28 @@
+
+[project]
+name = "enterprise-graph-dp-labs"
+version = "0.1.0"
+description = "Hands-on graph algorithms and dynamic programming for enterprise banking systems."
+requires-python = ">=3.12,<3.13"
+
+dependencies = ["matplotlib>=3.11.2", "networkx>=3.7"]
+
+[dependency-groups]
+dev = ["ipykernel>=7.4.0", "jupyterlab>=4.6.6", "pytest>=9.2.0", "ruff>=0.17.6"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+
+[tool.pytest.ini_options]
+minversion = "9.0"
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra -q"

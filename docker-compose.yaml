@@ -1,0 +1,22 @@
+
+services:
+
+  graph-lab:
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: enterprise-graph-dp-labs:dev
+
+    container_name: enterprise-graph-dp-lab
+
+    ports:
+      - "127.0.0.1:8888:8888"
+
+    volumes:
+      - .:/workspace
+
+    working_dir: /workspace
+
+    init: true
