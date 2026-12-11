@@ -1,493 +1,449 @@
-# LAB 01 — Banking Transaction Graph
+# LAB 01 — Bankacılık İşlem Graph'ı
 
-## 1. Overview
+## 1. Genel Bakış
 
-| Item | Value |
+| Öğe | Değer |
 |---|---|
 | Lab | 01 |
-| Title | Banking Transaction Graph |
-| Domain | Banking and Financial Technologies |
-| Topic | Graph Fundamentals and Representation |
-| Difficulty | Foundation to Intermediate |
-| Language | Python 3.12 |
-| Format | Jupyter Notebook, instructor-led |
+| Başlık | Bankacılık İşlem Graph'ı |
+| Alan | Bankacılık ve Finansal Teknolojiler |
+| Konu | Graph Temelleri ve Gösterimi |
+| Zorluk | Temel–Orta |
+| Dil | Python 3.12 |
+| Biçim | Jupyter Notebook, eğitmen eşliğinde |
 | Notebook | `labs/lab01/lab01_graph_fundamentals.ipynb` |
-| Core Classroom Duration | 30 minutes (target for the core exercise, not the complete extended notebook) |
-| Approach | Applied Algorithm Engineering |
-| Data | Fully synthetic; no real customer data |
+| Temel Sınıf Süresi | 30 dakika (genişletilmiş notebook'un tamamı için değil, temel alıştırma için hedef) |
+| Yaklaşım | Uygulamalı Algoritma Mühendisliği |
+| Veri | Tamamen sentetik; gerçek müşteri verisi yok |
 
-The laboratory includes a core classroom exercise and extended correctness, complexity, and benchmark work. The 30-minute target is not a verified duration for the complete notebook.
+Laboratuvar temel sınıf alıştırmasını ve genişletilmiş doğruluk, karmaşıklık ve benchmark çalışmalarını içerir. 30 dakika hedefi notebook'un tamamı için doğrulanmış süre değildir.
 
-## 2. Business Problem
+## 2. İş Problemi
 
-### Business Context
+### İş bağlamı
 
-Modern banking systems contain complex relationships
-between accounts, customers, transactions, payment
-providers, and financial institutions.
+Modern bankacılık sistemleri hesaplar, müşteriler, işlemler, ödeme sağlayıcıları ve finansal kurumlar arasında karmaşık ilişkiler içerir.
 
-Traditional data structures can represent individual
-transactions. However, graph structures provide
-a natural way to represent and analyze relationships
-between entities.
+Geleneksel veri yapıları tekil işlemleri temsil edebilir. Ancak graph yapıları, varlıklar arasındaki ilişkileri temsil etmek ve analiz etmek için doğal bir yol sağlar.
 
-In this laboratory, we will model a synthetic banking
-transaction network and implement two fundamental
-graph representation techniques.
+Bu laboratuvarda sentetik bankacılık işlem ağını modelleyecek ve iki temel graph gösterim tekniğini uygulayacağız.
 
-### Business Scenario
+### İş senaryosu
 
-A large financial institution processes transactions
-between thousands of bank accounts every day.
+Büyük bir finansal kurum her gün binlerce banka hesabı arasında işlem gerçekleştirir.
 
-Each transaction contains information about the
-source account, destination account, and transferred
-amount.
+Her işlem, kaynak hesap, hedef hesap ve transfer edilen tutar hakkında bilgi içerir.
 
-The engineering team needs a data structure that
-represents relationships between bank accounts
-and supports efficient relationship queries.
+Mühendislik ekibi, banka hesapları arasındaki ilişkileri temsil eden ve verimli ilişki sorgularını destekleyen veri yapısına ihtiyaç duyar.
 
-The proposed solution must preserve transaction
-direction, transaction amounts, and accounts without
-any transaction activity.
+Önerilen çözüm, işlem yönünü, işlem tutarlarını ve hiçbir işlem etkinliği olmayan hesapları korumalıdır.
 
-The engineering team will evaluate two fundamental
-graph representation techniques:
+Mühendislik ekibi iki temel graph gösterim tekniğini değerlendirecektir:
 
 - Adjacency List
 - Adjacency Matrix
 
-The final representation will be selected based on
-correctness, computational complexity, memory
-requirements, and expected workload characteristics.
+Nihai gösterim; doğruluk, hesaplama karmaşıklığı, bellek gereksinimleri ve beklenen iş yükü özelliklerine göre seçilecektir.
 
-### Business Questions
+### İş soruları
 
-The proposed solution should answer the following
-questions:
+Önerilen çözüm şu soruları yanıtlamalıdır:
 
-1. How many bank accounts exist in the network?
-2. How many directed account relationships exist?
-3. Has Account A transferred money to Account B?
-4. Which accounts have received money from Account A?
-5. Which accounts have transferred money to Account B?
-6. What is the total transferred amount between two
-   accounts within the observation period?
-7. How many incoming relationships does an account have?
-8. How many outgoing relationships does an account have?
-9. Which accounts are isolated from the transaction network?
-10. How densely connected is the transaction network?
+1. Ağda kaç banka hesabı vardır?
+2. Kaç yönlü hesap ilişkisi vardır?
+3. A Hesabı, B Hesabına para transfer etmiş midir?
+4. Hangi hesaplar A Hesabından para almıştır?
+5. Hangi hesaplar B Hesabına para transfer etmiştir?
+6. Gözlem dönemi içinde iki hesap arasındaki toplam transfer tutarı nedir?
+7. Bir hesabın kaç incoming ilişkisi vardır?
+8. Bir hesabın kaç outgoing ilişkisi vardır?
+9. Hangi hesaplar işlem ağından izoledir?
+10. İşlem ağının bağlantı yoğunluğu nedir?
 
-### Business Entities
+### İş varlıkları
 
-| Entity | Description |
+| Varlık | Açıklama |
 |---|---|
-| Bank Account | A uniquely identifiable financial account |
-| Transaction | A money transfer between two accounts |
-| Source Account | The account sending money |
-| Destination Account | The account receiving money |
-| Transaction Amount | The monetary value of a transfer |
-| Transaction Network | The collection of accounts and transfer relationships |
-| Observation Period | The time interval covered by the dataset |
+| Banka Hesabı | Benzersiz biçimde tanımlanabilen finansal hesap |
+| İşlem | İki hesap arasındaki para transferi |
+| Kaynak Hesap | Para gönderen hesap |
+| Hedef Hesap | Para alan hesap |
+| İşlem Tutarı | Transferin parasal değeri |
+| İşlem Ağı | Hesapların ve transfer ilişkilerinin bütünü |
+| Gözlem Dönemi | Veri kümesinin kapsadığı zaman aralığı |
 
-## 3. Learning Objectives
+## 3. Öğrenme Hedefleri
 
-By completing this laboratory, participants will
-be able to:
+Bu laboratuvarı tamamlayan katılımcılar şunları yapabilecektir:
 
-### Graph Fundamentals
+### Graph temelleri
 
-- Represent a business problem as a graph.
-- Identify vertices, edges, and edge weights.
-- Distinguish directed and undirected graphs.
-- Distinguish weighted and unweighted graphs.
-- Understand cyclic and acyclic structures.
-- Distinguish sparse and dense graphs.
-- Identify isolated vertices.
+- İş problemini graph olarak temsil etmek.
+- Vertex, edge ve edge weight'leri belirlemek.
+- Directed ve undirected graph'ları ayırt etmek.
+- Weighted ve unweighted graph'ları ayırt etmek.
+- Cyclic ve acyclic yapıları anlamak.
+- Sparse ve dense graph'ları ayırt etmek.
+- İzole vertex'leri belirlemek.
 
-### Graph Representation
+### Graph gösterimi
 
-- Implement an adjacency list using Python.
-- Implement an adjacency matrix using Python.
-- Preserve vertex identity and edge direction.
-- Represent weighted relationships.
-- Query connections between vertices.
+- Python ile adjacency list uygulamak.
+- Python ile adjacency matrix uygulamak.
+- Vertex kimliğini ve edge yönünü korumak.
+- Ağırlıklı ilişkileri temsil etmek.
+- Vertex'ler arasındaki bağlantıları sorgulamak.
 
-### Graph Analysis
+### Graph analizi
 
-- Calculate vertex and edge counts.
-- Calculate in-degree and out-degree.
-- Calculate graph density.
-- Visualize graph structures.
-- Interpret graph representation results.
+- Vertex ve edge sayılarını hesaplamak.
+- In-degree ve out-degree hesaplamak.
+- Graph density hesaplamak.
+- Graph yapılarını görselleştirmek.
+- Graph gösterim sonuçlarını yorumlamak.
 
-### Correctness and Reliability
+### Doğruluk ve güvenilirlik
 
-- Validate graph representation equivalence.
-- Define and test modeling assumptions.
-- Identify relevant edge cases.
-- Compare custom implementations with NetworkX.
+- Graph gösterimlerinin eşdeğerliğini doğrulamak.
+- Modelleme varsayımlarını tanımlamak ve test etmek.
+- İlgili edge case'leri belirlemek.
+- Özel uygulamaları NetworkX ile karşılaştırmak.
 
-### Performance and Scalability
+### Performans ve ölçeklenebilirlik
 
-- Analyze time complexity.
-- Analyze space complexity.
-- Measure graph construction time.
-- Measure edge lookup performance.
-- Measure Python memory allocations.
-- Evaluate scalability limitations.
+- Zaman karmaşıklığını analiz etmek.
+- Alan karmaşıklığını analiz etmek.
+- Graph oluşturma süresini ölçmek.
+- Edge lookup performansını ölçmek.
+- Python bellek tahsislerini ölçmek.
+- Ölçeklenebilirlik sınırlamalarını değerlendirmek.
 
-### Engineering Decision-Making
+### Mühendislik kararları
 
-- Select an appropriate graph representation.
-- Justify representation choices using evidence.
-- Evaluate business and technical trade-offs.
-- Identify limitations of educational implementations.
+- Uygun graph gösterimi seçmek.
+- Gösterim seçimlerini kanıtla gerekçelendirmek.
+- İş ve teknik ödünleşimleri değerlendirmek.
+- Eğitsel uygulamaların sınırlamalarını belirlemek.
 
-## 4. Prerequisites
+## 4. Ön Koşullar
 
-- Python fundamentals: functions, dictionaries, lists, sets, loops, and assertions.
-- Python 3.12, as required by `pyproject.toml`.
-- uv for project environment and dependency management.
-- JupyterLab and ipykernel for notebook execution.
-- NetworkX and Matplotlib for reference validation and visualization; both are existing project dependencies.
-- Sufficient available memory for the extended benchmark workloads.
+- Python temelleri: fonksiyonlar, sözlükler, listeler, kümeler, döngüler ve assertion'lar.
+- `pyproject.toml` gereği Python 3.12.
+- Proje ortamı ve bağımlılık yönetimi için uv.
+- Notebook çalıştırma için JupyterLab ve ipykernel.
+- Referans doğrulaması ve görselleştirme için NetworkX ve Matplotlib; ikisi de mevcut proje bağımlılıklarıdır.
+- Genişletilmiş benchmark iş yükleri için yeterli kullanılabilir bellek.
 
-Install the existing project environment with `uv sync` from the repository root. No dependency changes are required for this documentation update.
+Mevcut proje ortamını depo kökünden `uv sync` ile kurun. Bu dokümantasyon güncellemesi için bağımlılık değişikliği gerekmez.
 
-## 5. Graph Modeling Contract
+## 5. Graph Modelleme Sözleşmesi
 
-### Modeling Assumptions
+### Modelleme varsayımları
 
-The initial business model uses the following
-proposed assumptions:
+İlk iş modeli aşağıdaki önerilen varsayımları kullanır:
 
-- Each bank account has a unique identifier.
-- Transactions have a source and a destination.
-- Transaction relationships are directional.
-- All transaction amounts use the same currency.
-- All records belong to a single observation period.
-- Accounts without transactions must be preserved.
-- Multiple transactions between the same ordered
-  account pair may require aggregation.
+- Her banka hesabının benzersiz tanımlayıcısı vardır.
+- İşlemlerin kaynağı ve hedefi vardır.
+- İşlem ilişkileri yönlüdür.
+- Tüm işlem tutarları aynı para birimini kullanır.
+- Tüm kayıtlar tek gözlem dönemine aittir.
+- İşlemi olmayan hesaplar korunmalıdır.
+- Aynı sıralı hesap çifti arasındaki birden fazla işlem toplulaştırma gerektirebilir.
 
-The detailed graph modeling contract is defined in Section 03.
+Ayrıntılı graph modelleme sözleşmesi Bölüm 03'te tanımlanmıştır.
 
-### Formal Contract (Section 03)
+### Biçimsel sözleşme (Bölüm 03)
 
-| Rule | Decision |
+| Kural | Karar |
 |---|---|
-| Vertices | Unique, non-empty, case-sensitive string account identifiers from the account master dataset |
-| Edges | Directed, weighted simple graph; one edge per ordered account pair |
-| Edge weights | Positive integer gross transferred amounts in kuruş (TRY), not net balance, distance, risk, or routing cost |
-| Repeated transactions | Aggregate valid transfers with distinct transaction IDs; keep source records unchanged |
-| Duplicate transaction identifiers | Reject with `ValueError` |
-| Unknown accounts and invalid transactions | Reject with `ValueError`; never create unknown vertices implicitly |
-| Self-loops | Not allowed in this lab |
-| Cycles and reciprocal edges | Allowed; the reference dataset itself is acyclic |
-| Isolated vertices | Preserve accounts without transactions |
-| Empty graph | Allowed when both datasets are empty |
-| Missing edge | `None` for weight queries; `False` for existence queries on valid vertices |
-| Unknown vertex in a query | Raise `KeyError` |
-| Density | Use aggregated directed edges and V(V-1) possible edges; define density as 0.0 for V < 2 |
+| Vertices | Hesap ana veri kümesinden benzersiz, boş olmayan, büyük/küçük harfe duyarlı string hesap tanımlayıcıları |
+| Edges | Directed, weighted simple graph; sıralı hesap çifti başına bir edge |
+| Edge weights | Kuruş (TRY) cinsinden pozitif tamsayı brüt transfer tutarları; net bakiye, mesafe, risk veya yönlendirme maliyeti değil |
+| Tekrarlanan işlemler | Farklı işlem kimliklerine sahip geçerli transferleri toplulaştır; kaynak kayıtları değiştirme |
+| Yinelenen işlem tanımlayıcıları | `ValueError` ile reddet |
+| Bilinmeyen hesaplar ve geçersiz işlemler | `ValueError` ile reddet; bilinmeyen vertex'leri asla örtük biçimde oluşturma |
+| Self-loops | Bu lab'da izin verilmez |
+| Cycles ve karşılıklı edges | İzin verilir; referans veri kümesinin kendisi acyclic'tir |
+| İzole vertices | İşlemi olmayan hesapları koru |
+| Boş graph | İki veri kümesi de boşsa izin verilir |
+| Eksik edge | Ağırlık sorgularında `None`; geçerli vertex'lerde varlık sorguları için `False` |
+| Sorguda bilinmeyen vertex | `KeyError` üret |
+| Density | Toplulaştırılmış directed edge'leri ve V(V-1) olası edge'i kullan; V < 2 için density değerini 0.0 tanımla |
 
-Boolean, zero, negative and non-integer amounts are invalid. See Section 03 of the notebook for the complete validation policy, mathematical definitions, and representation semantics.
+Boolean, sıfır, negatif ve tamsayı olmayan tutarlar geçersizdir. Tam doğrulama politikası, matematiksel tanımlar ve gösterim semantiği için notebook'un Bölüm 03'üne bakın.
 
-## 6. Technical Approach
+## 6. Teknik Yaklaşım
 
-### Engineering Methodology
+### Mühendislik metodolojisi
 
-Business Problem Definition
-→ Graph Modeling
-→ Representation Selection
-→ Python Implementation
-→ Correctness Validation
-→ Complexity Analysis
-→ Performance Evaluation
-→ Engineering Decision
+İş Problemi Tanımı
+→ Graph Modelleme
+→ Gösterim Seçimi
+→ Python Uygulaması
+→ Doğruluk Doğrulaması
+→ Karmaşıklık Analizi
+→ Performans Değerlendirmesi
+→ Mühendislik Kararı
 
-### Engineering Constraints
+### Mühendislik kısıtları
 
-- Use Python 3.12.
-- Use Python Standard Library data structures for
-  core graph representations.
-- Do not use NetworkX as the primary implementation.
-- Use deterministic synthetic datasets.
-- Avoid unnecessary architectural abstractions.
-- Validate correctness before optimization.
-- Apply safe memory limits during benchmarking.
+- Python 3.12 kullanın.
+- Temel graph gösterimleri için Python Standard Library veri yapılarını kullanın.
+- NetworkX'i ana uygulama olarak kullanmayın.
+- Deterministic sentetik veri kümeleri kullanın.
+- Gereksiz mimari soyutlamalardan kaçının.
+- Optimizasyondan önce doğruluğu doğrulayın.
+- Benchmark sırasında güvenli bellek sınırları uygulayın.
 
-### Implementation Decisions
+### Uygulama kararları
 
-| Decision | Choice |
+| Karar | Seçim |
 |---|---|
-| Core implementation | Python Standard Library |
-| Adjacency List | Nested dictionaries: `dict[str, dict[str, int]]` |
-| Adjacency Matrix | Nested lists: `list[list[int | None]]` and vertex-to-index mapping |
-| Missing matrix edge | `None` |
-| Monetary representation | Integer minor currency units |
-| Reference validation | NetworkX |
-| Visualization | NetworkX and Matplotlib |
-| Benchmark scope | Synthetic workloads; execution time and traced Python allocations measured separately |
+| Temel uygulama | Python Standard Library |
+| Adjacency List | İç içe sözlükler: `dict[str, dict[str, int]]` |
+| Adjacency Matrix | İç içe listeler: `list[list[int | None]]` ve vertex-to-index eşlemesi |
+| Eksik matrix edge'i | `None` |
+| Parasal gösterim | Tamsayı alt para birimleri |
+| Referans doğrulaması | NetworkX |
+| Görselleştirme | NetworkX ve Matplotlib |
+| Benchmark kapsamı | Sentetik iş yükleri; çalıştırma süresi ve izlenen Python tahsisleri ayrı ölçülür |
 
-NetworkX does not replace the custom graph implementations.
+NetworkX, özel graph uygulamalarının yerini almaz.
 
-## 7. Graph Representation Selection
+## 7. Graph Gösterimi Seçimi
 
-### Expected Workload
+### Beklenen iş yükü
 
-The engineering team expects the following
-graph operations:
+Mühendislik ekibi şu graph işlemlerini bekler:
 
-| Operation | Example |
+| İşlem | Örnek |
 |---|---|
-| Graph construction | Build a transaction network |
-| Edge lookup | Check whether A transferred money to B |
-| Neighbor lookup | Retrieve accounts receiving money from A |
-| Incoming neighbor lookup | Retrieve accounts sending money to B |
-| Weight retrieval | Retrieve the total transfer amount from A to B |
-| Degree calculation | Count incoming and outgoing relationships |
-| Density calculation | Measure network connectivity |
-| Visualization | Display account relationships |
+| Graph oluşturma | İşlem ağı oluşturma |
+| Edge lookup | A'nın B'ye para transfer edip etmediğini kontrol etme |
+| Neighbor lookup | A'dan para alan hesapları getirme |
+| Incoming neighbor lookup | B'ye para gönderen hesapları getirme |
+| Ağırlık getirme | A'dan B'ye toplam transfer tutarını getirme |
+| Degree hesaplama | Incoming ve outgoing ilişkileri sayma |
+| Density hesaplama | Ağ bağlantılılığını ölçme |
+| Görselleştirme | Hesap ilişkilerini gösterme |
 
-Different graph representations may perform
-differently depending on the workload.
+Farklı graph gösterimleri, iş yüküne göre farklı performans gösterebilir.
 
-Therefore, representation selection must consider
-the expected frequency and computational cost
-of these operations.
+Bu nedenle gösterim seçimi, bu işlemlerin beklenen sıklığını ve hesaplama maliyetini dikkate almalıdır.
 
-### Engineering Question
+### Mühendislik sorusu
 
-Which graph representation is more appropriate
-for a banking transaction network?
+Bankacılık işlem ağı için hangi graph gösterimi daha uygundur?
 
-The answer should not be based on assumptions
-or personal preference.
+Yanıt varsayımlara veya kişisel tercihe dayanmamalıdır.
 
-It should be supported by:
+Şunlarla desteklenmelidir:
 
-- Business requirements.
-- Graph characteristics.
-- Expected workload.
-- Correctness validation.
-- Time complexity.
-- Space complexity.
-- Performance measurements.
-- Scalability limitations.
+- İş gereksinimleri.
+- Graph özellikleri.
+- Beklenen iş yükü.
+- Doğruluk doğrulaması.
+- Zaman karmaşıklığı.
+- Alan karmaşıklığı.
+- Performans ölçümleri.
+- Ölçeklenebilirlik sınırlamaları.
 
-The notebook refers to a planned Section 12 for the final engineering decision. That section is not present in the current version.
+Notebook, nihai mühendislik kararı için planlanan Bölüm 12'ye atıf yapar. Bu bölüm mevcut sürümde bulunmaz.
 
-### Selection Considerations
+### Seçim değerlendirmeleri
 
-| Operation or consideration | Adjacency List | Adjacency Matrix |
+| İşlem veya değerlendirme | Adjacency List | Adjacency Matrix |
 |---|---|---|
-| Representation space | O(V + E) | O(V²), plus vertex mapping |
-| Edge lookup | Expected O(1) under normal hashing conditions | Expected O(1) with vertex-to-index mapping |
-| Outgoing neighbor enumeration | Proportional to out-degree | Scan a row of V cells |
-| Sparse workload | Candidate when storage and neighbor enumeration matter | Evaluate the V² storage cost |
-| Dense workload | Evaluate dictionary overhead | Candidate when density and direct indexed access matter |
+| Gösterim alanı | O(V + E) | O(V²), ayrıca vertex eşlemesi |
+| Edge lookup | Normal hashing koşullarında beklenen O(1) | Vertex-to-index eşlemesiyle beklenen O(1) |
+| Outgoing komşuları listeleme | Out-degree ile orantılı | V hücreli bir satırı tara |
+| Sparse iş yükü | Saklama ve komşuları listeleme önemliyse aday | V² saklama maliyetini değerlendir |
+| Dense iş yükü | Sözlük overhead'ini değerlendir | Yoğunluk ve doğrudan indeksli erişim önemliyse aday |
 
-These are theoretical properties, not measured speedup claims. Construction, preprocessing, incoming queries, and degree calculations depend on the actual implementation and workload. Use the evidence in Sections 10 and 11 rather than assuming a universal winner.
+Bunlar ölçülmüş hızlanma iddiaları değil, teorik özelliklerdir. Oluşturma, ön işleme, incoming sorgular ve degree hesaplamaları gerçek uygulamaya ve iş yüküne bağlıdır. Evrensel bir kazanan varsaymak yerine Bölüm 10 ve 11'in kanıtlarını kullanın.
 
-## 8. Notebook Structure
+## 8. Notebook Yapısı
 
-| Section | Topic | Status |
+| Bölüm | Konu | Durum |
 |---|---|---|
-| 00 | Learning Objectives | Replaced by a concise notebook overview; detailed objectives are in README Section 3 |
-| 01 | Business Problem Definition | Moved to README Section 2; requirements and workload are in Sections 11 and 7 |
-| 02 | Synthetic Transaction Dataset | Present |
-| 03 | Graph Modeling & Design Decisions | Present |
-| 04 | Adjacency List Implementation | Present |
-| 05 | Adjacency Matrix Implementation | Present |
-| 06 | Vertex Degree Analysis | Present |
-| 07 | Graph Density Analysis | Present |
-| 08 | Graph Visualization | Present |
-| 09 | Correctness & Edge Case Testing | Present |
-| 10 | Time & Space Complexity Analysis | Present |
-| 11-A | Benchmark Infrastructure | Present |
-| 11-B | Execution Time Benchmark | Present |
-| 11-C | Memory Benchmark | Present |
-| 11-D | Results & Hypothesis Evaluation | Present |
-| 12 | Engineering Decision | Planned; not present |
+| 00 | Öğrenme Hedefleri | Kısa notebook özetiyle değiştirildi; ayrıntılı hedefler README Bölüm 3'te |
+| 01 | İş Problemi Tanımı | README Bölüm 2'ye taşındı; gereksinimler ve iş yükü Bölüm 11 ve 7'de |
+| 02 | Sentetik İşlem Veri Kümesi | Mevcut |
+| 03 | Graph Modelleme ve Tasarım Kararları | Mevcut |
+| 04 | Adjacency List Uygulaması | Mevcut |
+| 05 | Adjacency Matrix Uygulaması | Mevcut |
+| 06 | Vertex Degree Analizi | Mevcut |
+| 07 | Graph Density Analizi | Mevcut |
+| 08 | Graph Görselleştirme | Mevcut |
+| 09 | Doğruluk ve Edge Case Testleri | Mevcut |
+| 10 | Zaman ve Alan Karmaşıklığı Analizi | Mevcut |
+| 11-A | Benchmark Altyapısı | Mevcut |
+| 11-B | Çalıştırma Süresi Benchmark'ı | Mevcut |
+| 11-C | Bellek Benchmark'ı | Mevcut |
+| 11-D | Sonuçlar ve Hipotez Değerlendirmesi | Mevcut |
+| 12 | Mühendislik Kararı | Planlandı; mevcut değil |
 
-### Running the notebook
+### Notebook'u çalıştırma
 
-From the repository root, with the project environment installed:
+Proje ortamı kurulmuşken depo kökünden:
 
 ```text
 uv sync
 uv run jupyter lab labs/lab01/lab01_graph_fundamentals.ipynb
 ```
 
-Run cells in order because later sections reuse earlier variables. Review the benchmark safety limits and available memory before executing the extended benchmark sections. Saved outputs are not proof of a successful fresh-kernel execution; timing and memory results depend on the execution environment.
+Sonraki bölümler önceki değişkenleri yeniden kullandığı için hücreleri sırayla çalıştırın. Genişletilmiş benchmark bölümlerini çalıştırmadan önce benchmark güvenlik sınırlarını ve kullanılabilir belleği inceleyin. Kayıtlı çıktılar, temiz kernel'de başarılı çalıştırmanın kanıtı değildir; zaman ve bellek sonuçları çalıştırma ortamına bağlıdır.
 
-## 9. Scope Constraints
+## 9. Kapsam Kısıtları
 
-### In Scope
+### Kapsam içinde
 
-- Synthetic bank accounts.
-- Synthetic transaction records.
-- Directed graph representation.
-- Weighted graph representation.
-- Adjacency list implementation.
-- Adjacency matrix implementation.
-- Graph relationship queries.
-- Vertex degree analysis.
-- Graph density analysis.
-- Graph visualization.
-- Correctness validation.
-- Complexity analysis.
-- Performance benchmarking.
-- Engineering decision-making.
+- Sentetik banka hesapları.
+- Sentetik işlem kayıtları.
+- Directed graph gösterimi.
+- Weighted graph gösterimi.
+- Adjacency list uygulaması.
+- Adjacency matrix uygulaması.
+- Graph ilişki sorguları.
+- Vertex degree analizi.
+- Graph density analizi.
+- Graph görselleştirme.
+- Doğruluk doğrulaması.
+- Karmaşıklık analizi.
+- Performans benchmarking.
+- Mühendislik kararları.
 
-### Core Classroom Exercise
+### Temel sınıf alıştırması
 
-- Business problem analysis.
-- Graph modeling.
-- Adjacency list implementation.
-- Adjacency matrix implementation.
-- Vertex degree analysis.
-- Graph density analysis.
-- Basic visualization.
-- Basic correctness validation.
-- Graph representation selection.
+- İş problemi analizi.
+- Graph modelleme.
+- Adjacency list uygulaması.
+- Adjacency matrix uygulaması.
+- Vertex degree analizi.
+- Graph density analizi.
+- Temel görselleştirme.
+- Temel doğruluk doğrulaması.
+- Graph gösterimi seçimi.
 
-### Extended Exercise
+### Genişletilmiş alıştırma
 
-- Advanced edge case testing.
-- NetworkX reference validation.
-- Synthetic graph generation.
-- Sparse and dense graph benchmarking.
-- Execution time measurement.
-- Memory allocation measurement.
-- Scalability analysis.
-- Independent student challenges.
+- İleri edge case testleri.
+- NetworkX referans doğrulaması.
+- Sentetik graph üretimi.
+- Sparse ve dense graph benchmarking.
+- Çalıştırma süresi ölçümü.
+- Bellek tahsisi ölçümü.
+- Ölçeklenebilirlik analizi.
+- Bağımsız öğrenci görevleri.
 
-## 10. Out of Scope
+## 10. Kapsam Dışı
 
-- Real-time transaction processing.
-- Fraud detection algorithms.
-- Anti-money laundering decisions.
-- Database integration.
-- Graph database implementation.
+- Gerçek zamanlı işlem işleme.
+- Dolandırıcılık tespit algoritmaları.
+- Kara para aklamayı önleme kararları.
+- Veritabanı entegrasyonu.
+- Graph database uygulaması.
 - Distributed graph processing.
 - Dynamic programming.
-- Graph traversal algorithms.
-- Shortest path algorithms.
-- Production banking integration.
+- Graph traversal algoritmaları.
+- Shortest path algoritmaları.
+- Production bankacılık entegrasyonu.
 
-These topics may be introduced in future laboratory
-exercises.
+Bu konular gelecekteki laboratuvar alıştırmalarında tanıtılabilir.
 
-## 11. Acceptance Criteria
+## 11. Kabul Kriterleri
 
-### Functional Requirements
+### Fonksiyonel gereksinimler
 
-| ID | Requirement |
+| ID | Gereksinim |
 |---|---|
-| FR-001 | Represent every valid bank account. |
-| FR-002 | Represent directed transaction relationships. |
-| FR-003 | Preserve transferred monetary amounts. |
-| FR-004 | Construct an adjacency list. |
-| FR-005 | Construct an adjacency matrix. |
-| FR-006 | Calculate the number of vertices. |
-| FR-007 | Calculate the number of edges. |
-| FR-008 | Determine whether an edge exists. |
-| FR-009 | Retrieve outgoing neighboring accounts. |
-| FR-010 | Retrieve incoming neighboring accounts. |
-| FR-011 | Retrieve edge weights. |
-| FR-012 | Calculate in-degree and out-degree. |
-| FR-013 | Identify isolated accounts. |
-| FR-014 | Calculate graph density. |
-| FR-015 | Visualize the transaction network. |
-| FR-016 | Validate representation equivalence. |
+| FR-001 | Her geçerli banka hesabını temsil et. |
+| FR-002 | Yönlü işlem ilişkilerini temsil et. |
+| FR-003 | Transfer edilen parasal tutarları koru. |
+| FR-004 | Adjacency list oluştur. |
+| FR-005 | Adjacency matrix oluştur. |
+| FR-006 | Vertex sayısını hesapla. |
+| FR-007 | Edge sayısını hesapla. |
+| FR-008 | Edge'in var olup olmadığını belirle. |
+| FR-009 | Outgoing komşu hesapları getir. |
+| FR-010 | Incoming komşu hesapları getir. |
+| FR-011 | Edge weight'leri getir. |
+| FR-012 | In-degree ve out-degree hesapla. |
+| FR-013 | İzole hesapları belirle. |
+| FR-014 | Graph density hesapla. |
+| FR-015 | İşlem ağını görselleştir. |
+| FR-016 | Gösterim eşdeğerliğini doğrula. |
 
-### Non-Functional Requirements
+### Fonksiyonel olmayan gereksinimler
 
-#### Correctness
+#### Doğruluk
 
-Both graph representations must preserve the same
-accounts, directed relationships, and edge weights.
+Her iki graph gösterimi aynı hesapları, yönlü ilişkileri ve edge weight'leri korumalıdır.
 
-#### Performance
+#### Performans
 
-The solution should support efficient graph
-construction, edge lookup, and neighbor queries.
+Çözüm verimli graph oluşturma, edge lookup ve komşu sorgularını desteklemelidir.
 
-Performance characteristics must be measured
-and compared before making engineering decisions.
+Mühendislik kararı vermeden önce performans özellikleri ölçülüp karşılaştırılmalıdır.
 
-#### Scalability
+#### Ölçeklenebilirlik
 
-The solution must evaluate how increasing vertex
-and edge counts affect execution time and memory
-requirements.
+Çözüm, artan vertex ve edge sayılarının çalıştırma süresini ve bellek gereksinimlerini nasıl etkilediğini değerlendirmelidir.
 
-#### Maintainability
+#### Bakım kolaylığı
 
-The implementation should use readable Python code,
-descriptive identifiers, and clear responsibilities.
+Uygulama okunabilir Python kodu, açıklayıcı tanımlayıcılar ve açık sorumluluklar kullanmalıdır.
 
-#### Reproducibility
+#### Tekrarlanabilirlik
 
-The same synthetic input data must produce
-semantically equivalent results across supported
-execution environments.
+Aynı sentetik girdi verileri, desteklenen çalıştırma ortamlarında semantik olarak eşdeğer sonuçlar üretmelidir.
 
-#### Testability
+#### Test edilebilirlik
 
-Graph operations must support deterministic
-correctness validation and relevant edge case testing.
+Graph işlemleri deterministic doğruluk doğrulamasını ve ilgili edge case testlerini desteklemelidir.
 
-#### Security and Privacy
+#### Güvenlik ve gizlilik
 
-The solution must use synthetic account and
-transaction records only.
+Çözüm yalnızca sentetik hesap ve işlem kayıtları kullanmalıdır.
 
-Real customer information and confidential banking
-data must not be used.
+Gerçek müşteri bilgileri ve gizli bankacılık verileri kullanılmamalıdır.
 
-### Success Criteria
+### Başarı kriterleri
 
-The laboratory is successful when:
+Laboratuvar şu koşullarda başarılıdır:
 
-- Every valid account is represented.
-- Transaction direction is preserved.
-- Edge weight semantics are consistent.
-- Both representations describe the same graph.
-- Isolated accounts are preserved.
-- Graph queries return correct results.
-- Relevant edge cases are handled.
-- Computational complexity is explained.
-- Performance characteristics are evaluated.
-- Representation selection is justified using
-  engineering evidence.
+- Her geçerli hesap temsil edilir.
+- İşlem yönü korunur.
+- Edge weight semantiği tutarlıdır.
+- Her iki gösterim aynı graph'ı tanımlar.
+- İzole hesaplar korunur.
+- Graph sorguları doğru sonuçlar döndürür.
+- İlgili edge case'ler ele alınır.
+- Hesaplama karmaşıklığı açıklanır.
+- Performans özellikleri değerlendirilir.
+- Gösterim seçimi mühendislik kanıtıyla gerekçelendirilir.
 
-### Verification Approach
+### Doğrulama yaklaşımı
 
-Use the independently hand-calculated baseline, deterministic assertions, edge case tests, NetworkX reference validation, theoretical complexity analysis, and the benchmark evidence in Sections 02–11-D. The final representation selection remains an open item until the planned Section 12 is implemented. These criteria describe intended outcomes, not a claim that all cells have been executed during this documentation update.
+Bağımsız olarak elle hesaplanmış baseline'ı, deterministic assertion'ları, edge case testlerini, NetworkX referans doğrulamasını, teorik karmaşıklık analizini ve Bölüm 02–11-D'nin benchmark kanıtlarını kullanın. Nihai gösterim seçimi, planlanan Bölüm 12 uygulanana kadar açık kalır. Bu kriterler amaçlanan sonuçları tanımlar; bu dokümantasyon güncellemesinde tüm hücrelerin çalıştırıldığı iddiası değildir.
 
-## 12. Development Roadmap
+## 12. Geliştirme Yol Haritası
 
-| Stage | Description | Status |
+| Aşama | Açıklama | Durum |
 |---|---|---|
-| Stage 01 | Business Problem & Learning Objectives | Documented |
-| Stage 02 | Synthetic Dataset & Graph Modeling | Present in notebook |
-| Stage 03 | Adjacency List & Adjacency Matrix | Present in notebook |
-| Stage 04 | Vertex Degree, Density & Visualization | Present in notebook |
-| Stage 05 | Correctness & Complexity Analysis | Present in notebook |
-| Stage 06 | Benchmark Infrastructure, Timing, Memory & Hypothesis Evaluation | Present in notebook |
-| Stage 07 | Final Engineering Decision (Section 12) | Pending |
+| Aşama 01 | İş Problemi ve Öğrenme Hedefleri | Belgelendi |
+| Aşama 02 | Sentetik Veri Kümesi ve Graph Modelleme | Notebook'ta mevcut |
+| Aşama 03 | Adjacency List ve Adjacency Matrix | Notebook'ta mevcut |
+| Aşama 04 | Vertex Degree, Density ve Görselleştirme | Notebook'ta mevcut |
+| Aşama 05 | Doğruluk ve Karmaşıklık Analizi | Notebook'ta mevcut |
+| Aşama 06 | Benchmark Altyapısı, Zaman, Bellek ve Hipotez Değerlendirmesi | Notebook'ta mevcut |
+| Aşama 07 | Nihai Mühendislik Kararı (Bölüm 12) | Bekliyor |
 
-These stages are a documentation summary of the existing notebook structure, not a historical record of approved or completed development milestones. A separate validation run would be required to certify runtime correctness.
+Bu aşamalar, onaylanmış veya tamamlanmış geliştirme kilometre taşlarının tarihsel kaydı değil, mevcut notebook yapısının dokümantasyon özetidir. Runtime doğruluğunu onaylamak için ayrı doğrulama çalıştırması gerekir.
 
-## 13. Expected Learning Outcomes
+## 13. Beklenen Öğrenme Çıktıları
 
-At the end of this laboratory, participants should
-understand not only how to implement graph data
-structures, but also why different representations
-are suitable for different engineering workloads.
+Laboratuvar sonunda katılımcılar graph veri yapılarını nasıl uygulayacaklarını ve farklı gösterimlerin farklı mühendislik iş yüklerine neden uygun olduğunu anlamalıdır.
 
-All datasets used in this laboratory are synthetic.
+Bu laboratuvarda kullanılan tüm veri kümeleri sentetiktir.
+
