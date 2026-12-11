@@ -1,226 +1,194 @@
-# LAB 10 — Circular Transaction Network Analysis
+# LAB 10 — Döngüsel İşlem Ağı Analizi
 
-## 1. Overview
+## 1. Genel Bakış
 
-| Item | Value |
+| Öğe | Değer |
 |---|---|
 | Lab | 10 |
-| Title | Circular Transaction Network Analysis |
-| Session | Day 03 — Session 10 |
-| Topic | Strongly Connected Components with Kosaraju's Algorithm and the Condensation Graph |
-| Language | Python 3.12 |
-| Format | Jupyter Notebook, instructor-led |
+| Başlık | Döngüsel İşlem Ağı Analizi |
+| Oturum | Gün 03 — Oturum 10 |
+| Konu | Kosaraju Algoritmasıyla Strongly Connected Components ve Condensation Graph |
+| Dil | Python 3.12 |
+| Biçim | Jupyter Notebook, eğitmen eşliğinde |
 | Notebook | `labs/lab10/lab10_circular_transaction_network_analysis.ipynb` |
-| Target Hands-on Duration | ~30 minutes, with a 40-minute planning upper limit; an unverified planning target, not yet validated in a real classroom |
-| Data | Fully synthetic |
+| Hedef Uygulama Süresi | ~30 dakika, planlama üst sınırı 40 dakika; gerçek sınıfta henüz doğrulanmamış planlama hedefi |
+| Veri | Tamamen sentetik |
 
-This lab analyzes the structure of a small **directed network of synthetic bank accounts**. Participants
-find the groups of accounts that can all reach each other (the **strongly connected components**, SCCs)
-with a custom **Kosaraju** algorithm that uses an iterative depth-first search, mark which components
-contain a directed cycle, collapse every component into one vertex to build the **condensation graph**, and
-verify the result against an independent reference.
+Bu lab, küçük bir **sentetik banka hesapları directed network'ünün** yapısını analiz eder. Katılımcılar iterative depth-first search kullanan özel **Kosaraju** algoritmasıyla birbirlerine ulaşabilen hesap gruplarını (**strongly connected components**, SCC'ler) bulur, directed cycle içeren component'leri işaretler, her component'i tek vertex'e indirerek **condensation graph** oluşturur ve sonucu bağımsız referansa karşı doğrular.
 
-The lab is **independent** of LAB 01 through LAB 09: the notebook imports nothing from earlier notebooks.
-It is a graph-structure exercise on a small synthetic instance, not a fraud detection system.
+Lab, LAB 01–LAB 09'dan **bağımsızdır**: notebook önceki notebook'lardan hiçbir şey içe aktarmaz. Dolandırıcılık tespit sistemi değil, küçük sentetik örnek üzerinde graph yapısı alıştırmasıdır.
 
-## 2. Business Problem
+## 2. İş Problemi
 
-A bank wants to understand how money can move through a set of accounts. Each vertex is a synthetic
-**account**. Each directed edge `X → Y` means that **at least one transfer from `X` to `Y` was observed**.
-The model is an aggregated relationship graph: it holds no individual transaction records.
+Bir banka, paranın hesaplar kümesi içinde nasıl hareket edebileceğini anlamak ister. Her vertex sentetik **hesaptır**. Her `X → Y` directed edge'i, **`X`'ten `Y`'ye en az bir transfer gözlemlendiğini** belirtir. Model toplulaştırılmış ilişki graph'ıdır; tekil işlem kayıtları tutmaz.
 
-The analysis answers five structural questions:
+Analiz beş yapısal soruyu yanıtlar:
 
-- Which groups of accounts can all reach each other through directed transfers (the SCCs)?
-- Which components contain a **directed cycle**?
-- Which single-account components are cyclic (they have a self-loop), and which are not?
-- What is the **condensation graph**, in which every SCC is one vertex?
-- How are the components related to each other?
+- Hangi hesap gruplarındaki tüm hesaplar yönlü transferlerle birbirlerine ulaşabilir (SCC'ler)?
+- Hangi component'ler **directed cycle** içerir?
+- Hangi tek hesaplı component'ler cyclic'tir (self-loop vardır), hangileri değildir?
+- Her SCC'nin tek vertex olduğu **condensation graph** nedir?
+- Component'ler birbirleriyle nasıl ilişkilidir?
 
-**Mutual reachability is a structural graph property.** Membership in an SCC, the existence of a directed
-cycle, and a self-loop are **not** evidence of fraud, money laundering, or suspicious customer behavior.
-They are facts about the shape of a graph. A real investigation would need amounts, timestamps, frequency,
-customer information, and a decision process, and all of these are **outside this lab**.
+**Mutual reachability yapısal graph özelliğidir.** SCC üyeliği, directed cycle veya self-loop bulunması; dolandırıcılık, kara para aklama veya şüpheli müşteri davranışı kanıtı **değildir**. Graph'ın şekline ilişkin olgulardır. Gerçek araştırma tutarlar, zaman damgaları, sıklık, müşteri bilgileri ve karar süreci gerektirir; bunların tümü **bu lab'ın dışındadır**.
 
-All accounts and relationships are **synthetic**. There are no transaction amounts, no timestamps, no
-customer identities, no transaction frequencies, and no fraud decisions.
+Tüm hesaplar ve ilişkiler **sentetiktir**. İşlem tutarı, zaman damgası, müşteri kimliği, işlem sıklığı ve dolandırıcılık kararı yoktur.
 
-**Aggregation.** If an account made several transfers to another account, they must be aggregated into one
-edge before they enter this model. The simple directed graph of this lab has at most one edge per ordered
-pair of accounts.
+**Toplulaştırma.** Bir hesap diğerine birden fazla transfer yaptıysa, bu modele girmeden önce tek edge altında toplulaştırılmalıdır. Lab'ın simple directed graph'ında sıralı hesap çifti başına en fazla bir edge vardır.
 
-### Strong and weak connectivity
+### Strong ve weak connectivity
 
-A **weakly** connected group is connected when the edge directions are ignored. A **strongly** connected
-group is connected by directed paths in both directions. On the baseline, the ten accounts other than `J`
-form one weakly connected group, but they split into five strongly connected components, because money can
-flow from `A` to `F` and never back.
+**Weakly** connected grup, edge yönleri yok sayıldığında bağlantılıdır. **Strongly** connected grup, her iki yöndeki directed path'lerle bağlantılıdır. Baseline'da `J` dışındaki on hesap bir weakly connected grup oluşturur; ancak para `A`'dan `F`'ye akıp geri dönemediği için beş strongly connected component'e ayrılır.
 
-### A component need not be one cycle
+### Component tek bir cycle olmak zorunda değildir
 
-A strongly connected component is a group of mutually reachable accounts. It does **not** mean that all its
-accounts lie on the same simple cycle. In the component `{A, B, C}`, the cycle `A → C → A` skips `B`, while
-the cycle `A → B → C → A` visits all three.
+Strongly connected component, birbirlerine ulaşabilen hesaplar grubudur. Tüm hesaplarının aynı simple cycle üzerinde olduğu anlamına **gelmez**. `{A, B, C}` component'inde `A → C → A` cycle'ı `B`'yi atlarken `A → B → C → A` cycle'ı üçünü de ziyaret eder.
 
-### Assumptions
+### Varsayımlar
 
-- Each edge records the observed existence of a relationship, and the edge direction is its direction.
-- The graph is fixed during an analysis run.
-- Opposite edges (`X → Y` and `Y → X`) are independent, valid edges.
-- Isolated accounts and accounts with no outgoing edges are part of the graph.
+- Her edge gözlemlenen ilişkinin varlığını kaydeder; edge yönü ilişkinin yönüdür.
+- Graph analiz çalıştırması sırasında sabittir.
+- Zıt edge'ler (`X → Y` ve `Y → X`) bağımsız, geçerli edge'lerdir.
+- İzole hesaplar ve outgoing edge'i olmayan hesaplar graph'a dahildir.
 
-This is a **graph analysis exercise**, not a production risk scoring system.
+Bu, production risk puanlama sistemi değil, **graph analizi alıştırmasıdır**.
 
-## 3. Learning Objectives
+## 3. Öğrenme Hedefleri
 
-After this lab, participants can:
+Bu lab sonrasında katılımcılar:
 
-- Model aggregated transfers as a simple directed graph, and explain why every account must be preserved,
-  including sinks and isolated accounts.
-- Define reachability, mutual reachability, strong connectivity, and a maximal strongly connected component.
-- Explain why every vertex belongs to exactly one SCC, and why a vertex without a self-loop is still an SCC.
-- Distinguish **DFS discovery order** from **DFS finishing order**, and compute the finishing order with an
-  iterative DFS that uses explicit stack frames.
-- Build the transpose graph, and run the second pass in decreasing finishing order to collect the
-  components.
-- Make the result deterministic with a canonical component order and canonical component IDs.
-- Classify a component as cyclic or non-cyclic, including singleton components and self-loops.
-- Build the condensation graph, and explain why it is a directed acyclic graph.
-- Verify the result with an independent reference and an independent reachability check.
-- State the time and space complexity of each phase, separating the linear core algorithm from the sorting
-  needed for deterministic output.
+- Toplulaştırılmış transferleri simple directed graph olarak modelleyebilir; sink ve izole hesaplar dahil her hesabın neden korunması gerektiğini açıklayabilir.
+- Reachability, mutual reachability, strong connectivity ve maximal strongly connected component tanımlayabilir.
+- Her vertex'in neden tam bir SCC'ye ait olduğunu ve self-loop'u olmayan vertex'in neden yine SCC olduğunu açıklayabilir.
+- **DFS discovery order** ile **DFS finishing order** ayrımını yapabilir; açık stack frame kullanan iterative DFS ile finishing order hesaplayabilir.
+- Transpose graph oluşturabilir; component'leri toplamak için ikinci geçişi azalan finishing order ile çalıştırabilir.
+- Canonical component sırası ve canonical component kimlikleriyle sonucu deterministic yapabilir.
+- Singleton component'ler ve self-loop'lar dahil component'i cyclic veya non-cyclic olarak sınıflandırabilir.
+- Condensation graph oluşturabilir; neden directed acyclic graph olduğunu açıklayabilir.
+- Sonucu bağımsız referans ve bağımsız reachability kontrolüyle doğrulayabilir.
+- Doğrusal çekirdek algoritmayı deterministic çıktı için gereken sıralamadan ayırarak her aşamanın zaman ve alan karmaşıklığını belirtebilir.
 
-## 4. Prerequisites
+## 4. Ön Koşullar
 
-- Python basics: functions, lists, dictionaries, sets, tuples, and sorting.
-- Directed graph vocabulary and depth-first traversal from LAB 02.
-- DAG vocabulary from LAB 04 (a DAG is a directed graph without a directed cycle).
-- Environment: Python 3.12, JupyterLab, Matplotlib, and NetworkX, already defined in `pyproject.toml`.
-- No dependency changes are required.
+- Python temelleri: fonksiyonlar, listeler, sözlükler, kümeler, tuple'lar ve sıralama.
+- LAB 02'den directed graph terimleri ve depth-first traversal.
+- LAB 04'ten DAG terimleri (DAG, directed cycle içermeyen directed graph'tır).
+- Ortam: `pyproject.toml` içinde zaten tanımlı Python 3.12, JupyterLab, Matplotlib ve NetworkX.
+- Bağımlılık değişikliği gerekmez.
 
-NetworkX is used **only** for the independent validation. The custom algorithm uses no graph library, and
-the notebook does not import any earlier notebook.
+NetworkX **yalnızca** bağımsız doğrulama için kullanılır. Özel algoritma graph kütüphanesi kullanmaz; notebook önceki hiçbir notebook'u içe aktarmaz.
 
-## 5. Synthetic Dataset Contract
+## 5. Sentetik Veri Kümesi Sözleşmesi
 
-### Account identifiers
+### Hesap tanımlayıcıları
 
-The eleven approved account identifiers are, in this order:
+Onaylı on bir hesap tanımlayıcısı bu sıradadır:
 
 ```text
 ["A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K"]
 ```
 
-The accounts carry no other attributes: no names, no balances, no amounts, and no weights.
+Hesaplar başka öznitelik taşımaz: ad, bakiye, tutar veya ağırlık yoktur.
 
 ### Directed edges
 
-The seventeen approved directed edges are listed below. The component columns use the canonical component
-IDs of the ground truth in this section.
+Onaylı on yedi directed edge aşağıda listelenmiştir. Component sütunları bu bölümdeki ground truth'un canonical component kimliklerini kullanır.
 
-| # | Edge | From component | To component | Kind |
+| # | Edge | Kaynak component | Hedef component | Tür |
 |---:|---|---:|---:|---|
-| 1 | `A → B` | 0 | 0 | internal |
-| 2 | `A → C` | 0 | 0 | internal |
-| 3 | `B → C` | 0 | 0 | internal |
-| 4 | `B → E` | 0 | 1 | between components |
-| 5 | `C → A` | 0 | 0 | internal |
-| 6 | `C → D` | 0 | 1 | between components |
-| 7 | `C → F` | 0 | 2 | between components |
-| 8 | `D → E` | 1 | 1 | internal |
-| 9 | `E → D` | 1 | 1 | internal |
-| 10 | `E → F` | 1 | 2 | between components |
-| 11 | `F → G` | 2 | 3 | between components |
-| 12 | `G → H` | 3 | 3 | internal |
-| 13 | `H → I` | 3 | 3 | internal |
-| 14 | `H → K` | 3 | 5 | between components |
-| 15 | `I → G` | 3 | 3 | internal |
-| 16 | `I → K` | 3 | 5 | between components |
-| 17 | `K → K` | 5 | 5 | internal (self-loop) |
+| 1 | `A → B` | 0 | 0 | dahili |
+| 2 | `A → C` | 0 | 0 | dahili |
+| 3 | `B → C` | 0 | 0 | dahili |
+| 4 | `B → E` | 0 | 1 | component'ler arası |
+| 5 | `C → A` | 0 | 0 | dahili |
+| 6 | `C → D` | 0 | 1 | component'ler arası |
+| 7 | `C → F` | 0 | 2 | component'ler arası |
+| 8 | `D → E` | 1 | 1 | dahili |
+| 9 | `E → D` | 1 | 1 | dahili |
+| 10 | `E → F` | 1 | 2 | component'ler arası |
+| 11 | `F → G` | 2 | 3 | component'ler arası |
+| 12 | `G → H` | 3 | 3 | dahili |
+| 13 | `H → I` | 3 | 3 | dahili |
+| 14 | `H → K` | 3 | 5 | component'ler arası |
+| 15 | `I → G` | 3 | 3 | dahili |
+| 16 | `I → K` | 3 | 5 | component'ler arası |
+| 17 | `K → K` | 5 | 5 | dahili (self-loop) |
 
-Raw data representations:
+Ham veri gösterimleri:
 
 - `vertex_ids: list[str]`
-- `edges: list[tuple[str, str]]`, where an edge `(source, destination)` is directed.
+- `edges: list[tuple[str, str]]`; `(source, destination)` edge'i yönlüdür.
 
-All records are synthetic. The dataset is defined inside the LAB 10 notebook, and no external file is used.
+Tüm kayıtlar sentetiktir. Veri kümesi LAB 10 notebook'u içinde tanımlanır; harici dosya kullanılmaz.
 
-### Expected structure
+### Beklenen yapı
 
-| Property | Value |
+| Özellik | Değer |
 |---|---|
 | Vertices | 11 |
 | Directed edges | 17 |
 | Self-loops | 1 (`K → K`) |
-| Isolated vertex (no edge at all) | `J` |
-| Opposite edge pairs | 2 (`A` and `C`, `D` and `E`) |
-| Internal component edges (including the self-loop) | 10 |
-| Original edges between components | 7 |
-| Unique condensation edges | 5 |
+| İzole vertex (hiç edge yok) | `J` |
+| Zıt edge çiftleri | 2 (`A` ve `C`, `D` ve `E`) |
+| Dahili component edge'leri (self-loop dahil) | 10 |
+| Component'ler arası orijinal edge'ler | 7 |
+| Benzersiz condensation edge'leri | 5 |
 
-### Input validation contract
+### Girdi doğrulama sözleşmesi
 
-| Input | Rule |
+| Girdi | Kural |
 |---|---|
-| Vertex container | Must be a `list`; an empty list is valid |
-| Vertex identifiers | Unique, non-blank strings; case-sensitive; never silently normalized |
-| Edge container | Must be a `list`; an empty list is valid |
-| Each edge | A `tuple` of exactly two elements |
-| Edge endpoints | Strings that are known vertex identifiers |
-| Duplicate directed edges | Rejected |
-| Opposite directed edges | Valid |
-| Self-loops | Valid |
-| Isolated vertices | Valid, and preserved |
-| Connectivity | Not required |
+| Vertex kapsayıcısı | `list` olmalıdır; boş liste geçerlidir |
+| Vertex tanımlayıcıları | Benzersiz, boş olmayan string'ler; büyük/küçük harfe duyarlı; asla sessizce normalize edilmez |
+| Edge kapsayıcısı | `list` olmalıdır; boş liste geçerlidir |
+| Her edge | Tam iki elemanlı `tuple` |
+| Edge uçları | Bilinen vertex tanımlayıcıları olan string'ler |
+| Yinelenen directed edges | Reddedilir |
+| Zıt directed edges | Geçerli |
+| Self-loops | Geçerli |
+| İzole vertices | Geçerli ve korunur |
+| Connectivity | Gerekmez |
 
-Invalid inputs raise `ValueError`, and original inputs remain unchanged. Identifier types are checked
-before any hashing or membership operation.
+Geçersiz girdiler `ValueError` üretir; orijinal girdiler değişmeden kalır. Tanımlayıcı türleri, hashing veya üyelik işlemlerinden önce kontrol edilir.
 
-### Independent ground truth (baseline dataset)
+### Bağımsız ground truth (baseline veri kümesi)
 
-The values below were derived in a scratchpad script by **three separate calculations that agree**: NetworkX
-(`strongly_connected_components` and `condensation`), a breadth-first reachability search from every vertex
-that checks the mutual reachability of all 121 ordered vertex pairs, and a recursive depth-first search that
-was cross-checked against an iterative search with explicit stack frames.
+Aşağıdaki değerler, geçici bir script'te **aynı sonucu veren üç ayrı hesaplamayla** türetilmiştir: NetworkX (`strongly_connected_components` ve `condensation`), 121 sıralı vertex çiftinin tümünün mutual reachability'sini kontrol eden her vertex'ten breadth-first reachability araması ve açık stack frame kullanan iterative aramayla çapraz kontrol edilmiş recursive depth-first search.
 
-**Canonical components.** Members are sorted, and the components are sorted lexicographically by their member
-tuples. The component ID is the position in this order.
+**Canonical component'ler.** Üyeler sıralanır; component'ler üye tuple'larına göre lexicographic sıralanır. Component kimliği bu sıradaki konumudur.
 
-| Component ID | Members | Size | Cyclic |
+| Component ID | Üyeler | Boyut | Cyclic |
 |---:|---|---:|---|
-| 0 | `A, B, C` | 3 | yes |
-| 1 | `D, E` | 2 | yes |
-| 2 | `F` | 1 | no |
-| 3 | `G, H, I` | 3 | yes |
-| 4 | `J` | 1 | no |
-| 5 | `K` | 1 | yes (self-loop) |
+| 0 | `A, B, C` | 3 | evet |
+| 1 | `D, E` | 2 | evet |
+| 2 | `F` | 1 | hayır |
+| 3 | `G, H, I` | 3 | evet |
+| 4 | `J` | 1 | hayır |
+| 5 | `K` | 1 | evet (self-loop) |
 
 - Canonical partition: `[("A", "B", "C"), ("D", "E"), ("F",), ("G", "H", "I"), ("J",), ("K",)]`.
-- Vertex-to-component mapping: `A, B, C → 0`, `D, E → 1`, `F → 2`, `G, H, I → 3`, `J → 4`, `K → 5`.
-- Component sizes: `[3, 2, 1, 3, 1, 1]`.
-- Cyclic component IDs: `[0, 1, 3, 5]`. Non-cyclic component IDs: `[2, 4]`.
-- Cyclic vertex count: 9. Cyclic vertices: `["A", "B", "C", "D", "E", "G", "H", "I", "K"]`.
-- `F` is a non-cyclic singleton, because it has no self-loop. `K` is a cyclic singleton, because it has one.
-  `J` is an isolated non-cyclic singleton.
+- Vertex-component eşlemesi: `A, B, C → 0`, `D, E → 1`, `F → 2`, `G, H, I → 3`, `J → 4`, `K → 5`.
+- Component boyutları: `[3, 2, 1, 3, 1, 1]`.
+- Cyclic component kimlikleri: `[0, 1, 3, 5]`. Non-cyclic component kimlikleri: `[2, 4]`.
+- Cyclic vertex sayısı: 9. Cyclic vertex'ler: `["A", "B", "C", "D", "E", "G", "H", "I", "K"]`.
+- `F`, self-loop'u olmadığı için non-cyclic singleton'dır. `K`, self-loop'u olduğu için cyclic singleton'dır. `J`, izole non-cyclic singleton'dır.
 
-**Deterministic traversal orders** under the approved policy (vertices ascending, neighbors ascending).
+Onaylı politika altında **deterministic traversal sıraları** (vertex'ler artan, komşular artan).
 
-| Item | Value |
+| Öğe | Değer |
 |---|---|
-| First-pass roots | `A`, then `J` |
-| First-pass discovery order (not the finishing order) | `A, B, C, D, E, F, G, H, I, K, J` |
-| **First-pass finishing order** | `["K", "I", "H", "G", "F", "E", "D", "C", "B", "A", "J"]` |
-| Second-pass vertex order (decreasing finishing time) | `J, A, B, C, D, E, F, G, H, I, K` |
-| **Second-pass root order** | `["J", "A", "D", "F", "G", "K"]` |
-| Raw second-pass component discovery order | `{J}, {A, B, C}, {D, E}, {F}, {G, H, I}, {K}` |
+| İlk geçiş kökleri | Önce `A`, sonra `J` |
+| İlk geçiş discovery order (finishing order değil) | `A, B, C, D, E, F, G, H, I, K, J` |
+| **İlk geçiş finishing order** | `["K", "I", "H", "G", "F", "E", "D", "C", "B", "A", "J"]` |
+| İkinci geçiş vertex sırası (azalan finishing time) | `J, A, B, C, D, E, F, G, H, I, K` |
+| **İkinci geçiş kök sırası** | `["J", "A", "D", "F", "G", "K"]` |
+| Ham ikinci geçiş component keşif sırası | `{J}, {A, B, C}, {D, E}, {F}, {G, H, I}, {K}` |
 
-The raw discovery order is **not** the canonical order: `J` is found first but has the canonical ID 4. The
-canonical order is what makes the result independent of the input order. NetworkX is **not** expected to
-reproduce these traversal orders, only the partition.
+Ham keşif sırası canonical sıra **değildir**: `J` ilk bulunur ancak canonical kimliği 4'tür. Sonucu girdi sırasından bağımsız yapan canonical sıradır. NetworkX'in bu traversal sıralarını yeniden üretmesi **beklenmez**; yalnızca partition'ı üretmesi beklenir.
 
-**Condensation graph.** One vertex per component, and one edge per distinct pair of components.
+**Condensation graph.** Component başına tek vertex ve farklı component çifti başına tek edge.
 
-| Condensation edge | Original edges that produce it |
+| Condensation edge | Bunu üreten orijinal edges |
 |---|---|
 | `0 → 1` | `B → E`, `C → D` |
 | `0 → 2` | `C → F` |
@@ -229,502 +197,382 @@ reproduce these traversal orders, only the partition.
 | `3 → 5` | `H → K`, `I → K` |
 
 - Canonical edges: `[(0, 1), (0, 2), (1, 2), (2, 3), (3, 5)]`.
-- Six component vertices, five unique directed edges, no self-loops, and no duplicate edges.
-- Component 4 (`J`) is isolated. The condensation graph is acyclic.
-- The 7 original edges between components produce only 5 unique condensation edges, because two pairs of
-  components are connected twice.
-- Every baseline condensation edge goes from a lower to a higher component ID. This is a property of this
-  dataset and of the lexicographic ID policy. It is **not** a general guarantee, and the canonical IDs are
-  **not** a topological order.
+- Altı component vertex'i, beş benzersiz directed edge; self-loop ve yinelenen edge yok.
+- Component 4 (`J`) izoledir. Condensation graph acyclic'tir.
+- Component'ler arası 7 orijinal edge, iki component çifti iki kez bağlandığı için yalnızca 5 benzersiz condensation edge üretir.
+- Her baseline condensation edge'i düşük component kimliğinden yükseğe gider. Bu, veri kümesinin ve lexicographic kimlik politikasının özelliğidir. Genel garanti **değildir**; canonical kimlikler topological order **değildir**.
 
-The notebook verifies the complete partition, the mapping, and the condensation graph. Original inputs and
-stored adjacency and transpose representations must remain unchanged by every operation.
+Notebook tam partition'ı, eşlemeyi ve condensation graph'ı doğrular. Orijinal girdiler ve saklanan adjacency ile transpose gösterimleri her işlemde değişmeden kalmalıdır.
 
-## 6. Graph Modeling Contract
+## 6. Graph Modelleme Sözleşmesi
 
-A **simple directed graph**: at most one edge per ordered pair of accounts, self-loops allowed, and no weights.
-The graph need not be connected.
+**Simple directed graph**: sıralı hesap çifti başına en fazla bir edge, self-loop'lara izin verilir, ağırlık yoktur. Graph'ın connected olması gerekmez.
 
-| Representation | Type | Purpose |
+| Gösterim | Tür | Amaç |
 |---|---|---|
-| Vertex identifiers | `list[str]` | The raw input, kept unchanged |
-| Edges | `list[tuple[str, str]]` | The raw input, kept unchanged |
-| Adjacency | `dict[str, list[str]]` | Outgoing neighbors of every vertex |
-| Transpose | `dict[str, list[str]]` | Incoming neighbors of every vertex, as outgoing lists of the reversed graph |
+| Vertex tanımlayıcıları | `list[str]` | Değiştirilmeden tutulan ham girdi |
+| Edges | `list[tuple[str, str]]` | Değiştirilmeden tutulan ham girdi |
+| Adjacency | `dict[str, list[str]]` | Her vertex'in outgoing komşuları |
+| Transpose | `dict[str, list[str]]` | Ters graph'ın outgoing listeleri olarak her vertex'in incoming komşuları |
 
-**Canonical form.** The custom representations are deterministic:
+**Canonical biçim.** Özel gösterimler deterministic'tir:
 
-- The vertex identifiers are sorted.
-- Every outgoing neighbor list is sorted.
-- The directed edges are sorted as `(source, destination)` pairs.
-- **Every vertex is preserved** as a key of the adjacency, including sinks and isolated vertices, which have
-  empty neighbor lists.
+- Vertex tanımlayıcıları sıralanır.
+- Her outgoing komşu listesi sıralanır.
+- Directed edge'ler `(source, destination)` çiftleri olarak sıralanır.
+- Boş komşu listeli sink ve izole vertex'ler dahil **her vertex**, adjacency anahtarı olarak korunur.
 
-Requirements:
+Gereksinimler:
 
-- Support the empty graph, a single vertex with and without a self-loop, isolated vertices, and a graph that
-  is not connected.
-- Do not mutate the inputs, and do not mutate the stored adjacency or transpose after construction.
-- Build the custom graph representation without NetworkX. NetworkX is used for the independent
-  validation only.
-- Keep the validation compact. The validation infrastructure of earlier labs is not reproduced.
+- Boş graph'ı, self-loop'lu ve self-loop'suz tek vertex'i, izole vertex'leri ve connected olmayan graph'ı destekleyin.
+- Girdileri değiştirmeyin; oluşturulduktan sonra saklanan adjacency veya transpose'u değiştirmeyin.
+- Özel graph gösterimini NetworkX olmadan oluşturun. NetworkX yalnızca bağımsız doğrulamada kullanılır.
+- Doğrulamayı kısa tutun. Önceki lab'ların doğrulama altyapısı yeniden oluşturulmaz.
 
-## 7. Algorithm Selection
+## 7. Algoritma Seçimi
 
-### Definitions
+### Tanımlar
 
-Let `G = (V, E)` be a directed graph.
+`G = (V, E)` bir directed graph olsun.
 
-- A **path of length zero** from a vertex to itself always exists, so every vertex **reaches** itself.
-- `u` **reaches** `v` if there is a directed path from `u` to `v`.
-- `u` and `v` are **mutually reachable** if `u` reaches `v` and `v` reaches `u`.
-- Mutual reachability is an **equivalence relation**: it is reflexive (the zero-length path), symmetric (by
-  definition), and transitive (join two paths). Its equivalence classes partition `V`.
-- A **strongly connected component** is a **maximal** set of mutually reachable vertices, that is, one
-  equivalence class. Maximal means that no other vertex can be added without losing mutual reachability.
-- Therefore **every vertex belongs to exactly one SCC**, and a vertex with no self-loop is still an SCC of
-  size one.
+- Bir vertex'ten kendisine **sıfır uzunluklu yol** her zaman vardır; dolayısıyla her vertex kendisine **ulaşır**.
+- `u`'dan `v`'ye directed path varsa `u`, `v`'ye **ulaşır**.
+- `u`, `v`'ye ve `v`, `u`'ya ulaşıyorsa `u` ve `v` **mutually reachable**'dır.
+- Mutual reachability bir **eşdeğerlik ilişkisidir**: reflexive'dir (sıfır uzunluklu yol), symmetric'tir (tanım gereği) ve transitive'dir (iki yolu birleştirin). Eşdeğerlik sınıfları `V`'yi partition'lara ayırır.
+- **Strongly connected component**, mutually reachable vertex'lerin **maximal** kümesidir; yani bir eşdeğerlik sınıfıdır. Maximal, mutual reachability kaybedilmeden başka vertex eklenemeyeceği anlamına gelir.
+- Dolayısıyla **her vertex tam bir SCC'ye aittir**; self-loop'u olmayan vertex de boyutu bir olan SCC'dir.
 
-**Cycle classification.** A component with **more than one vertex** is cyclic: two distinct mutually
-reachable vertices lie on a closed directed walk. A **singleton** component is cyclic only when its vertex
-has a **self-loop**. An SCC does not always contain a non-empty directed cycle: the singleton `F` does not.
-The lab does not enumerate the simple cycles of a component.
+**Cycle sınıflandırması.** **Birden fazla vertex** içeren component cyclic'tir: farklı iki mutually reachable vertex, kapalı directed walk üzerinde yer alır. **Singleton** component yalnızca vertex'inde **self-loop** varsa cyclic'tir. SCC her zaman boş olmayan directed cycle içermez: singleton `F` içermez. Lab, component'in simple cycle'larını enumerate etmez.
 
-### Why Kosaraju
+### Neden Kosaraju?
 
-A single traversal from one vertex finds everything that vertex can reach, but that set can contain
-several components. Kosaraju's algorithm uses two depth-first passes to separate them, and it runs in time
-linear in the size of the graph.
+Tek vertex'ten başlayan traversal, vertex'in ulaşabildiği her şeyi bulur; ancak bu küme birden fazla component içerebilir. Kosaraju algoritması bunları ayırmak için iki depth-first geçiş kullanır ve graph boyutunda doğrusal zamanda çalışır.
 
-### Kosaraju contract
+### Kosaraju sözleşmesi
 
-**Pass 1: finishing order on the original graph.**
+**Geçiş 1: orijinal graph üzerinde finishing order.**
 
-- Take the canonical vertices in **ascending order** as traversal roots, and start a new traversal at every
-  vertex that is still unvisited. This covers disconnected parts and isolated vertices.
-- Visit the outgoing neighbors in **ascending order**.
-- Use an **iterative** DFS with explicit stack frames (a vertex and the position in its neighbor list), not
-  recursion.
-- A vertex is appended to the finishing order **only after all its outgoing neighbors have been processed**.
-  This is the true **finishing order**. It is not the discovery order, which records a vertex when it is
-  first reached.
+- Canonical vertex'leri traversal kökleri olarak **artan sırada** alın; hâlâ ziyaret edilmemiş her vertex'te yeni traversal başlatın. Bu, bağlantısız kısımları ve izole vertex'leri kapsar.
+- Outgoing komşuları **artan sırada** ziyaret edin.
+- Recursion yerine açık stack frame'lerle (vertex ve komşu listesindeki konumu) **iterative** DFS kullanın.
+- Vertex, finishing order'a **yalnızca tüm outgoing komşuları işlendikten sonra** eklenir. Gerçek **finishing order** budur. Vertex'i ilk ulaşıldığında kaydeden discovery order değildir.
 
 **Transpose.**
 
-- Reverse every directed edge, and preserve **all vertices** and **self-loops**.
-- Keep the neighbor lists in ascending order.
+- Her directed edge'i ters çevirin; **tüm vertex'leri** ve **self-loop'ları** koruyun.
+- Komşu listelerini artan sırada tutun.
 
-**Pass 2: components on the transpose.**
+**Geçiş 2: transpose üzerinde component'ler.**
 
-- Take the vertices in **decreasing finishing order** as roots.
-- Skip a vertex that is already assigned. A new root starts one component, and the DFS on the **transpose**
-  collects everything it reaches among the unassigned vertices.
+- Vertex'leri kök olarak **azalan finishing order** ile alın.
+- Zaten atanmış vertex'i atlayın. Yeni kök bir component başlatır; **transpose** üzerindeki DFS, atanmamış vertex'ler arasında ulaşabildiği her şeyi toplar.
 
-**Why it works.** The vertex that finishes last in pass 1 lies in a **source** component of the condensation
-graph, a component with no incoming edge from another component. In the transpose, the edges between
-components point the other way, so a DFS from that vertex cannot leave its component, and it collects exactly
-that component. Removing it leaves the same situation for the next root.
+**Neden çalışır?** İlk geçişte en son tamamlanan vertex, condensation graph'ın **source** component'inde, yani başka component'ten incoming edge'i olmayan component'te bulunur. Transpose'da component'ler arası edge'ler ters yöne baktığından, bu vertex'ten DFS kendi component'inden çıkamaz ve tam olarak onu toplar. Bunu kaldırmak, sonraki kök için aynı durumu bırakır.
 
-**Canonical output.**
+**Canonical çıktı.**
 
-- Sort the identifiers inside every component, and sort the components lexicographically by their member
-  tuples.
-- Assign consecutive integer component IDs starting at `0`, in this order.
-- Produce a deterministic vertex-to-component mapping.
-- The raw second-pass discovery order differs from the canonical order. The canonical policy makes the final
-  result **independent of the order of the input vertices and edges**.
+- Her component içindeki tanımlayıcıları sıralayın; component'leri üye tuple'larına göre lexicographic sıralayın.
+- Bu sırada `0`'dan başlayan ardışık tamsayı component kimlikleri atayın.
+- Deterministic vertex-component eşlemesi üretin.
+- Ham ikinci geçiş keşif sırası canonical sıradan farklıdır. Canonical politika, nihai sonucu **girdi vertex ve edge sırasından bağımsız** yapar.
 
-**Not implemented:** Tarjan's algorithm. It is mentioned only as a conceptual alternative that finds the
-SCCs in one DFS pass, also in linear time.
+**Uygulanmayan:** Tarjan algoritması. Yalnızca SCC'leri tek DFS geçişinde, yine doğrusal zamanda bulan kavramsal alternatif olarak anılır.
 
-### Condensation graph contract
+### Condensation graph sözleşmesi
 
-The **condensation graph** has one vertex per SCC.
+**Condensation graph**, SCC başına bir vertex içerir.
 
-- For every original directed edge, look up the component ID of its source and of its destination.
-- **Ignore** the edge when both endpoints belong to the same component.
-- **Deduplicate** edges that connect the same pair of components.
-- **Preserve all component vertices**, including isolated components such as component 4.
-- Output the edges sorted as `(source component, destination component)` pairs.
+- Her orijinal directed edge için kaynak ve hedefinin component kimliğini bulun.
+- İki uç aynı component'e aitse edge'i **yok sayın**.
+- Aynı component çiftini bağlayan edge'leri **tekilleştirin**.
+- Component 4 gibi izole component'ler dahil **tüm component vertex'lerini koruyun**.
+- Edge'leri sıralı `(source component, destination component)` çiftleri olarak döndürün.
 
-**It is a DAG.** Suppose the condensation graph had a directed cycle through distinct components `C1, ...,
-Ck`. Then every vertex of every `Ci` could reach every vertex of every other `Cj` along the cycle, in both
-directions. All of them would be mutually reachable, so they would belong to **one** larger SCC. That
-contradicts the maximality of the components. Therefore the condensation graph is acyclic. The lab does not
-implement a topological sort.
+**DAG'dır.** Condensation graph'ın farklı `C1, ...,
+Ck` component'lerinden geçen directed cycle içerdiğini varsayın. Her `Ci`'nin her vertex'i, cycle boyunca her iki yönde diğer her `Cj`'nin her vertex'ine ulaşabilirdi. Hepsi mutually reachable olur, **tek** büyük SCC'ye ait olurdu. Bu, component'lerin maximal olmasına aykırıdır. Dolayısıyla condensation graph acyclic'tir. Lab topological sort uygulamaz.
 
-### Independent reference validation strategy
+### Bağımsız referans doğrulama stratejisi
 
-Validation uses NetworkX as a black-box oracle.
+Doğrulama, NetworkX'i black-box oracle olarak kullanır.
 
-- Build the reference graph **directly from the raw vertex identifiers and edges**, not from the custom
-  adjacency or the custom components. Add all vertices first, so that isolated vertices exist.
-- Use `networkx.strongly_connected_components`, `networkx.condensation`, and
-  `networkx.is_directed_acyclic_graph`.
-- **Normalize** the reference components into sorted member tuples before comparing. Do **not** compare the
-  NetworkX component IDs with the custom IDs. Map the reference condensation vertices through their actual
-  member sets.
-- Compare the complete partition, the membership, the sizes, the cyclic classification, the condensation
-  vertices and edges, the acyclicity, and the preserved isolated vertex.
-- Add a small independent **reachability check**: run a traversal from every vertex with reference traversal
-  utilities, and verify for every ordered pair of vertices that mutual reachability agrees with the SCC
-  membership. On the baseline this is 11 traversals and 121 ordered pairs.
-- Check the acyclicity **twice and separately**: once on the reference condensation, and once on a separate
-  `DiGraph` that is built from the custom condensation output after its edges were checked for duplicates and
-  self-loops. A custom graph must not pass because the reference passes.
-- Do not implement a second SCC algorithm in the notebook, and do not use NetworkX inside the custom
-  Kosaraju implementation.
+- Referans graph'ı özel adjacency veya component'lerden değil, **doğrudan ham vertex tanımlayıcıları ve edge'lerden** oluşturun. İzole vertex'lerin mevcut olması için önce tüm vertex'leri ekleyin.
+- `networkx.strongly_connected_components`, `networkx.condensation` ve `networkx.is_directed_acyclic_graph` kullanın.
+- Karşılaştırmadan önce referans component'lerini sıralı üye tuple'larına **normalize edin**. NetworkX component kimliklerini özel kimliklerle **karşılaştırmayın**. Referans condensation vertex'lerini gerçek üye kümeleri üzerinden eşleyin.
+- Tam partition, üyelik, boyutlar, cyclic sınıflandırma, condensation vertex ve edge'leri, acyclicity ve korunan izole vertex'i karşılaştırın.
+- Küçük bağımsız **reachability kontrolü** ekleyin: referans traversal yardımcılarıyla her vertex'ten traversal çalıştırın; her sıralı vertex çifti için mutual reachability'nin SCC üyeliğiyle uyumlu olduğunu doğrulayın. Baseline'da bu, 11 traversal ve 121 sıralı çifttir.
+- Acyclicity'yi **iki kez ve ayrı ayrı** kontrol edin: bir kez referans condensation üzerinde; bir kez de özel condensation çıktısının edge'leri tekrarlar ve self-loop'lar açısından kontrol edildikten sonra oluşturulan ayrı `DiGraph` üzerinde. Özel graph, yalnızca referans geçtiği için geçmiş sayılmamalıdır.
+- Notebook'ta ikinci SCC algoritması uygulamayın; özel Kosaraju uygulamasında NetworkX kullanmayın.
 
-NetworkX is not expected to reproduce the deterministic traversal orders. The custom orders are verified
-against the expected constants of Section 5.
+NetworkX'in deterministic traversal sıralarını yeniden üretmesi beklenmez. Özel sıralar Bölüm 5'in beklenen sabitlerine karşı doğrulanır.
 
-### Edge case strategy
+### Edge case stratejisi
 
-Compact, reusable fixtures cover the following:
+Kısa, yeniden kullanılabilir fixture'lar şunları kapsar:
 
-- The empty graph, a single vertex without a self-loop, a single vertex with a self-loop, and several
-  isolated vertices.
-- A directed acyclic chain, one directed cycle, and several disconnected cyclic components.
-- Two SCCs joined by a one-way edge, and opposite directed edges.
-- Several edges between the same two components, which condensation must deduplicate.
-- The baseline with reordered vertices and edges, which must give the identical result.
-- A single edge toward a smaller identifier (`B → A`), whose condensation edge `1 → 0` shows that the
-  canonical component IDs are not a topological order.
-- Invalid vertex identifiers, duplicate vertex identifiers, unknown edge endpoints, duplicate directed edges,
-  and invalid edge containers and records.
-- Input mutation protection, and mutation protection of the stored adjacency and transpose.
+- Boş graph, self-loop'suz tek vertex, self-loop'lu tek vertex ve birkaç izole vertex.
+- Directed acyclic zincir, tek directed cycle ve birkaç bağlantısız cyclic component.
+- Tek yönlü edge ile birleştirilmiş iki SCC ve zıt directed edge'ler.
+- Condensation'ın tekilleştirmesi gereken, aynı iki component arasındaki birden fazla edge.
+- Aynı sonucu vermesi gereken, vertex ve edge sırası değiştirilmiş baseline.
+- Condensation edge'i `1 → 0` ile canonical component kimliklerinin topological order olmadığını gösteren, daha küçük tanımlayıcıya giden tek edge (`B → A`).
+- Geçersiz vertex tanımlayıcıları, yinelenen vertex tanımlayıcıları, bilinmeyen edge uçları, yinelenen directed edge'ler, geçersiz edge kapsayıcıları ve kayıtları.
+- Girdi mutation koruması ve saklanan adjacency ile transpose'un mutation koruması.
 
-Representative fixture data is reused. The notebook runs 10 valid fixtures (the nine of the adjacency and
-Kosaraju sections plus the reverse-ID fixture) and 14 invalid inputs. The actual counts of the independent
-verification are listed in Section 11. The validation suites of earlier labs are not reproduced.
+Temsilî fixture verileri yeniden kullanılır. Notebook 10 geçerli fixture (adjacency ve Kosaraju bölümlerindeki dokuz fixture ile reverse-ID fixture'ı) ve 14 geçersiz girdi çalıştırır. Bağımsız doğrulamanın gerçek sayıları Bölüm 11'de listelenir. Önceki lab'ların doğrulama paketleri yeniden oluşturulmaz.
 
-### Complexity contract
+### Karmaşıklık sözleşmesi
 
-Notation: `V` is the number of vertices and `E` the number of directed edges. The bounds assume expected
-constant-time hashing and indexing, and constant-time comparison of identifiers.
+Gösterim: `V` vertex sayısı, `E` directed edge sayısıdır. Sınırlar beklenen sabit zamanlı hashing ve indeksleme, sabit zamanlı tanımlayıcı karşılaştırması varsayar.
 
-| Component | Time | Space |
+| Bileşen | Zaman | Alan |
 |---|---|---|
-| Input validation and unsorted adjacency construction | O(V + E) expected | O(V + E) |
-| Canonical preparation: sort the vertices | O(V log V) | O(V) |
-| Canonical preparation: sort the edges, which fills the neighbor lists in order | O(E log E), which is O(E log V) for a simple graph with V ≥ 2 | O(E) |
-| Pass 1 (DFS finishing order) | O(V + E) | O(V) for the visited set and the stack |
-| Transpose construction | O(V + E) from the canonical adjacency, visited in ascending vertex order, so the lists need no extra sort | O(V + E) |
-| Pass 2 (DFS on the transpose) | O(V + E) | O(V) |
-| **Core Kosaraju with prepared adjacency and transpose** | **O(V + E)** | **O(V) auxiliary, O(V + E) for the graphs** |
+| Girdi doğrulama ve sıralanmamış adjacency oluşturma | Beklenen O(V + E) | O(V + E) |
+| Canonical hazırlık: vertex'leri sıralama | O(V log V) | O(V) |
+| Canonical hazırlık: komşu listelerini sırayla dolduran edge sıralaması | O(E log E); V ≥ 2 olan simple graph için O(E log V) | O(E) |
+| Geçiş 1 (DFS finishing order) | O(V + E) | Visited set ve stack için O(V) |
+| Transpose oluşturma | Artan vertex sırasında ziyaret edilen canonical adjacency'den O(V + E); listelere ek sıralama gerekmez | O(V + E) |
+| Geçiş 2 (transpose üzerinde DFS) | O(V + E) | O(V) |
+| **Hazırlanmış adjacency ve transpose ile çekirdek Kosaraju** | **O(V + E)** | **O(V) yardımcı alan, graph'lar için O(V + E)** |
 | Component canonicalization | O(V log V) | O(V) |
-| Vertex-to-component mapping | O(V) expected | O(V) |
-| Cyclic classification | O(C + E): a singleton is checked with a membership test on a **list**, which costs O(d) | O(C) |
-| Condensation construction (before sorting) | O(C + V + E) = O(V + E) expected, because it walks all V adjacency keys and all E entries, and C ≤ V | O(C + E_c) for the temporary sets |
-| Condensation neighbor sorting | O(Σ d_c log d_c), at most O(E_c log C) for C ≥ 2 | in place |
-| Returned condensation graph | — | O(C + E_c), with C ≤ V and E_c ≤ E |
-| Independent reference construction and normalization | O(V + E) to build the `DiGraph`, plus O(V log V) to sort the members and components | O(V + E) |
-| Reachability verification | V reference queries, each a breadth-first search: O(V · (V + E)) worst case, plus O(V²) ordered-pair comparisons | O(V²) worst case for the retained reachable sets of one scenario |
-| Mutation-protection snapshots | O(V + E) time per `deepcopy` | O(V + E) per snapshot |
-| Retained reference results | — | Σ over the retained scenarios of O(V_i² + E_i): see the notes |
-| NetworkX operations other than `descendants` | Black box: their internal cost is not part of the custom bounds | — |
+| Vertex-component eşlemesi | Beklenen O(V) | O(V) |
+| Cyclic sınıflandırma | O(C + E): singleton, **liste** üyelik testiyle kontrol edilir; maliyet O(d) | O(C) |
+| Condensation oluşturma (sıralamadan önce) | Tüm V adjacency anahtarını ve E kaydını dolaştığı, C ≤ V olduğu için beklenen O(C + V + E) = O(V + E) | Geçici kümeler için O(C + E_c) |
+| Condensation komşu sıralaması | O(Σ d_c log d_c); C ≥ 2 için en fazla O(E_c log C) | in place |
+| Döndürülen condensation graph | — | C ≤ V ve E_c ≤ E ile O(C + E_c) |
+| Bağımsız referans oluşturma ve normalizasyon | `DiGraph` oluşturmak için O(V + E), üye ve component'leri sıralamak için O(V log V) | O(V + E) |
+| Reachability doğrulaması | Her biri breadth-first search olan V referans sorgusu: en kötü durumda O(V · (V + E)), ayrıca O(V²) sıralı çift karşılaştırması | Tek senaryonun tutulan erişilebilir kümeleri için en kötü durumda O(V²) |
+| Mutation koruma snapshot'ları | `deepcopy` başına O(V + E) zaman | Snapshot başına O(V + E) |
+| Canlı tutulan referans sonuçları | — | Tutulan senaryolar boyunca O(V_i² + E_i) toplamı: notlara bakın |
+| `descendants` dışındaki NetworkX işlemleri | Black box: dahili maliyetleri özel algoritmanın sınırlarına dahil değildir | — |
 
-Notes:
+Notlar:
 
-- The **linear bound belongs to the core algorithm** with prepared representations. The end-to-end result
-  with deterministic ordering adds the sorting: `O(V log V + E log V)`. Linear end-to-end execution is
-  **not** claimed.
-- Sorting the neighbor lists costs `O(Σ d log d)` for out-degrees `d`, which is at most `O(E log V)`.
-  Sorting `E` edges costs `O(E log E)`, which is `O(E log V)` because `E ≤ V²`.
-- Components are disjoint, so two sorted member tuples differ at their first element. Ordering the
-  components therefore needs `O(1)` per comparison and `O(k log k)` for `k ≤ V` components.
-- The DFS stack holds at most `V` frames. Each frame refers to one vertex and a position in its neighbor
-  list.
-- Notation: `C` is the number of components, `E_c` the number of unique condensation edges, and `d_c` the
-  out-degree of a condensation vertex. `C ≤ V`, and `E_c ≤ E` because repeated component pairs merge.
-- The `V` term of the condensation cost comes from walking every adjacency key, including keys without
-  edges. The returned condensation graph needs only O(C + E_c) space.
-- `nx.descendants` is a breadth-first search (the NetworkX source was inspected), so each of the V
-  reachability queries costs O(V + E), and the set that it returns holds up to V vertices.
-- **Retained reference storage.** The notebook keeps the reference result of the baseline and of every
-  fixture: 11 objects, because `ref` is the baseline result and not a copy. Each holds one reachable set per
-  vertex and a condensation `DiGraph`. The retained storage is therefore the **sum** over the scenarios, not
-  the peak of one. On the actual data the reachable sets hold 63 entries for the baseline and 107 for the
-  ten fixtures (170 in total, below the 316 ordered pairs). The snapshots taken inside `run_fixture` are
-  transient, while the baseline `original_*` snapshots and the copy of the fixture collection are retained.
-- The empty graph has no vertex and no edge. It is handled as a separate case with constant work.
-- The oracle, the sorting for canonical output, the fixtures, and the figure are not part of the linear
-  core claim. No empirical performance benchmark is performed.
+- **Doğrusal sınır, hazırlanmış gösterimlerle çekirdek algoritmaya aittir.** Deterministic sıralamalı uçtan uca sonuç sıralama ekler: `O(V log V + E log V)`. Doğrusal uçtan uca çalıştırma **iddia edilmez**.
+- Komşu listelerinin sıralanması, out-degree `d` için `O(Σ d log d)` maliyetlidir; en fazla `O(E log V)` olur. `E` edge'i sıralamak `O(E log E)` maliyetlidir; `E ≤ V²` olduğundan bu `O(E log V)`'dir.
+- Component'ler ayrıktır; dolayısıyla iki sıralı üye tuple'ı ilk elemanlarında farklılaşır. Component sıralaması bu nedenle karşılaştırma başına `O(1)`, `k ≤ V` component için `O(k log k)` gerektirir.
+- DFS stack'i en fazla `V` frame tutar. Her frame bir vertex'e ve komşu listesindeki konuma başvurur.
+- Gösterim: `C` component sayısı, `E_c` benzersiz condensation edge sayısı, `d_c` ise condensation vertex'inin out-degree'sidir. Tekrarlanan component çiftleri birleştiğinden `C ≤ V` ve `E_c ≤ E`.
+- Condensation maliyetinin `V` terimi, edge'i olmayan anahtarlar dahil her adjacency anahtarını dolaşmaktan gelir. Döndürülen condensation graph yalnızca O(C + E_c) alan gerektirir.
+- `nx.descendants` breadth-first search'tür (NetworkX kaynağı incelenmiştir); dolayısıyla V reachability sorgusunun her biri O(V + E) maliyetlidir ve döndürdüğü küme en fazla V vertex tutar.
+- **Canlı tutulan referans saklama alanı.** Notebook baseline'ın ve her fixture'ın referans sonucunu tutar: `ref`, kopya değil baseline sonucu olduğundan 11 nesne. Her biri vertex başına bir erişilebilir küme ve condensation `DiGraph` tutar. Canlı tutulan alan tek senaryonun peak'i değil, senaryoların **toplamıdır**. Gerçek veride erişilebilir kümeler baseline için 63, on fixture için 107 kayıt tutar (toplam 170; 316 sıralı çiftin altında). `run_fixture` içinde alınan snapshot'lar geçicidir; baseline `original_*` snapshot'ları ve fixture koleksiyonunun kopyası canlı tutulur.
+- Boş graph'ta vertex ve edge yoktur. Sabit işle ayrı durum olarak ele alınır.
+- Oracle, canonical çıktı sıralaması, fixture'lar ve şekil doğrusal çekirdek iddiasına dahil değildir. Ampirik performans benchmark'ı yapılmaz.
 
-## 8. Notebook Structure
+## 8. Notebook Yapısı
 
-| Section | Topic |
+| Bölüm | Konu |
 |---|---|
-| 00 | Learning Objectives & Business Problem |
-| 01 | Synthetic Transaction Network Dataset |
-| 02 | Directed Graph & Strong Connectivity Modeling |
+| 00 | Öğrenme Hedefleri ve İş Problemi |
+| 01 | Sentetik İşlem Ağı Veri Kümesi |
+| 02 | Directed Graph ve Strong Connectivity Modelleme |
 | 03 | Kosaraju Strongly Connected Components |
-| 04 | Condensation Graph Construction |
-| 05 | Circular Transaction Interpretation & Visualization |
-| 06 | Independent Correctness Validation |
-| 07 | Complexity & Engineering Trade-offs |
-| 08 | Engineering Decision |
+| 04 | Condensation Graph Oluşturma |
+| 05 | Döngüsel İşlem Yorumu ve Görselleştirme |
+| 06 | Bağımsız Doğruluk Doğrulaması |
+| 07 | Karmaşıklık ve Mühendislik Ödünleşimleri |
+| 08 | Mühendislik Kararı |
 
-Notebook path: `labs/lab10/lab10_circular_transaction_network_analysis.ipynb`.
+Notebook yolu: `labs/lab10/lab10_circular_transaction_network_analysis.ipynb`.
 
-Target size: 30 cells in total, about 15 Markdown and 15 code cells, with **35 cells as the maximum**.
-The notebook contains three short Markdown-only student exercises and **one static figure with two
-coordinated panels**: the original graph colored by component, and the condensation graph. The two panels
-count as one visualization. The figure is a schematic layout, drawn with Matplotlib only and fixed
-positions. The notebook must read as a completed classroom deliverable and must **not** contain
-development-stage language.
+Hedef boyut: toplam 30 hücre, yaklaşık 15 Markdown ve 15 kod; **maksimum 35 hücre**.
+Notebook yalnızca Markdown içeren üç kısa öğrenci alıştırması ve **iki eşgüdümlü panelli tek statik şekil** içerir: component'e göre renklendirilmiş orijinal graph ve condensation graph. İki panel tek görselleştirme sayılır. Şekil yalnızca Matplotlib ve sabit konumlarla çizilmiş şematik yerleşimdir. Notebook tamamlanmış sınıf materyali olarak okunmalı; geliştirme aşaması ifadeleri **içermemelidir**.
 
-**Code budget (original planning targets, not measurements).** The actual budget history and the final line
-count are documented in "Final notebook and code budget" below. Lines are physical source lines, and
-comments and blank lines are counted. The core algorithm and the oracle are budgeted apart from the
-supporting validation code.
+**Kod bütçesi (ölçümler değil, ilk planlama hedefleri).** Gerçek bütçe geçmişi ve son satır sayısı aşağıdaki "Son notebook ve kod bütçesi" kısmında belgelenir. Satırlar fiziksel kaynak satırlarıdır; yorumlar ve boş satırlar sayılır. Çekirdek algoritma ve oracle, destekleyici doğrulama kodundan ayrı bütçelenir.
 
-| Stage | Core / oracle | Support & validation | Total |
+| Aşama | Çekirdek / oracle | Destek ve doğrulama | Toplam |
 |---|---:|---:|---:|
 | 02 | 50 | 140 | 190 |
 | 03 | 55 | 70 | 125 |
 | 04 | 50 | 85 | 135 |
 | 05 | 30 | 90 | 120 |
 | 06 | 0 | 35 | 35 |
-| **Planned total** | 185 | 420 | **605** |
+| **Planlanan toplam** | 185 | 420 | **605** |
 
-- The original code target is 550–650 lines. The planned total is 605 lines.
-- The general planning upper limit is 750 lines, so **145 lines are reserved**. Reserved capacity is not
-  used automatically.
-- Prefer code cells under 60 lines, and report any code cell above 80 lines.
-- Keep the core algorithm compact. The fixture and validation infrastructure is a prepared classroom
-  demonstration.
-- Readability takes priority over meeting a line limit. Compressed formatting is not an acceptable way to
-  reach the budget.
-- **Budget gate.** Before a stage modifies the notebook, its candidate code is prepared outside the
-  repository and its physical lines are counted. If the stage budget is exceeded, the stage stops before
-  modifying the repository and requests approval.
+- İlk kod hedefi 550–650 satırdır. Planlanan toplam 605 satırdır.
+- Genel planlama üst sınırı 750 satırdır; dolayısıyla **145 satır yedek kapasite ayrılmıştır**. Yedek kapasite otomatik kullanılmaz.
+- 60 satırdan kısa kod hücrelerini tercih edin; 80 satırı aşan her kod hücresini raporlayın.
+- Çekirdek algoritmayı kısa tutun. Fixture ve doğrulama altyapısı hazırlanmış sınıf gösterimidir.
+- Okunabilirlik satır sınırından önce gelir. Sıkıştırılmış biçimlendirme bütçeye ulaşmanın kabul edilebilir yolu değildir.
+- **Bütçe kontrolü.** Aşama notebook'u değiştirmeden önce aday kodu depo dışında hazırlanır ve fiziksel satırları sayılır. Aşama bütçesi aşılırsa depo değiştirilmeden durulur ve onay istenir.
 
-**Guided coding focus.** The classroom time goes to three ideas: the DFS **finishing order**, the **transpose
-construction**, and the **second-pass component discovery**. Validation, fixtures, the reference check, and
-the figure are prepared demonstrations.
+**Rehberli kodlama odağı.** Sınıf süresi üç fikre ayrılır: DFS **finishing order**, **transpose oluşturma** ve **ikinci geçişte component keşfi**. Doğrulama, fixture'lar, referans kontrolü ve şekil hazırlanmış gösterimlerdir.
 
-### Final notebook and code budget
+### Son notebook ve kod bütçesi
 
-The completed notebook has **30 cells**: 15 Markdown cells and 15 code cells, within the maximum of 35.
-It contains three Markdown-only student exercises (Sections 03, 04, and 05, in cells 9, 15, and 18) and one
-static figure with two coordinated panels (Section 05, cell 19).
+Tamamlanmış notebook **30 hücre** içerir: maksimum 35 sınırı içinde 15 Markdown ve 15 kod hücresi. Yalnızca Markdown içeren üç öğrenci alıştırması (Bölüm 03, 04 ve 05; hücre 9, 15 ve 18) ve iki eşgüdümlü panelli tek statik şekil (Bölüm 05, hücre 19) içerir.
 
-**The original code target of 550–650 lines was not achieved.** The notebook has **661 physical code
-lines**, including comments and blank lines. That is 56 lines above the original projection of 605 and 11
-lines above the upper bound of the original target. Stages 03, 04, and 05 each stopped before modifying the
-notebook, reported the required exception, and continued only after approval. The approved exceptions do not
-meet the original target. They document the actual budget, which stays within the planning upper limit of
-750 lines.
+**İlk 550–650 satırlık kod hedefine ulaşılamadı.** Notebook, yorumlar ve boş satırlar dahil **661 fiziksel kod satırı** içerir. Bu, ilk 605 öngörüsünden 56 ve ilk hedefin üst sınırından 11 satır fazladır. Aşama 03, 04 ve 05'in her biri notebook'u değiştirmeden durdu, gereken istisnayı raporladı ve yalnızca onaydan sonra devam etti. Onaylı istisnalar ilk hedefi karşılamaz. 750 satırlık planlama üst sınırında kalan gerçek bütçeyi belgeler.
 
-| Stage | Description | Original plan | Approved limit | Actual | Core / oracle | Support |
+| Aşama | Açıklama | İlk plan | Onaylı sınır | Gerçekleşen | Çekirdek / oracle | Destek |
 |---|---|---:|---:|---:|---:|---:|
-| 02 | Dataset, validation, canonical graph | 190 | 190 | 190 | 38 | 152 |
+| 02 | Veri kümesi, doğrulama, canonical graph | 190 | 190 | 190 | 38 | 152 |
 | 03 | Kosaraju strongly connected components | 125 | 145 | 145 | 75 | 70 |
-| 04 | Cyclic classification, condensation, figure | 135 | 150 | 150 | 24 | 126 |
-| 05 | Independent validation | 120 | 141 | 141 | 37 | 104 |
-| 06 | Final checkpoint | 35 | 35 | 35 | 0 | 35 |
-| **Total** | | **605** | | **661** | **174** | **487** |
+| 04 | Cyclic sınıflandırma, condensation, şekil | 135 | 150 | 150 | 24 | 126 |
+| 05 | Bağımsız doğrulama | 120 | 141 | 141 | 37 | 104 |
+| 06 | Son kontrol noktası | 35 | 35 | 35 | 0 | 35 |
+| **Toplam** | | **605** | | **661** | **174** | **487** |
 
-- The three approved exceptions are Stage 03 (+20 lines, 125 to 145), Stage 04 (+15, 135 to 150), and
-  Stage 05 (+21, 120 to 141). Together they account for the 56 lines above the original projection.
-- The original target was 550–650 lines, the original projection was 605 lines, and the general planning
-  upper limit was 750 lines, which left **145 lines** of reserved capacity. The actual total uses 56 of
-  them, and **89 lines** remain unallocated. Reserved capacity was never used automatically.
-- The actual physical code lines per code cell, in notebook order, are 18, 29, 19, 65, 59, 26, 49, 70, 24,
-  79, 47, 37, 70, 34, and 35.
-- No code cell exceeds 80 lines. Four cells exceed the preferred 60 lines: Cell 7 (65, ground truth
-  constants), Cell 13 (70, baseline results and the fixture loop of the second pass), Cell 17 (79, baseline
-  results and fixtures of the condensation), and Cell 23 (70, independent verification). All four are
-  prepared demonstrations or hold several checks, and none is a live-coding component.
+- Üç onaylı istisna: Aşama 03 (+20 satır, 125'ten 145'e), Aşama 04 (+15, 135'ten 150'ye) ve Aşama 05 (+21, 120'den 141'e). Birlikte ilk öngörünün üzerindeki 56 satırı oluştururlar.
+- İlk hedef 550–650, ilk öngörü 605, genel planlama üst sınırı 750 satırdı; bu **145 satır** yedek kapasite bırakmıştı. Gerçek toplam bunun 56'sını kullanır; **89 satır** ayrılmamış kalır. Yedek kapasite hiçbir zaman otomatik kullanılmadı.
+- Notebook sırasıyla kod hücresi başına gerçek fiziksel satır sayıları: 18, 29, 19, 65, 59, 26, 49, 70, 24, 79, 47, 37, 70, 34 ve 35.
+- Hiçbir kod hücresi 80 satırı aşmaz. Dört hücre tercih edilen 60'ı aşar: hücre 7 (65, ground truth sabitleri), hücre 13 (70, baseline sonuçları ve ikinci geçiş fixture döngüsü), hücre 17 (79, condensation baseline sonuçları ve fixture'ları), hücre 23 (70, bağımsız doğrulama). Dördü de hazırlanmış gösterimdir veya birkaç kontrol içerir; hiçbiri canlı kodlama bileşeni değildir.
 
-### Running the notebook
+### Notebook'u çalıştırma
 
-Run the notebook from the repository root with the project environment installed (`uv sync`):
+Proje ortamı kurulmuşken (`uv sync`) notebook'u depo kökünden çalıştırın:
 
 ```text
 uv run jupyter lab labs/lab10/lab10_circular_transaction_network_analysis.ipynb
 ```
 
-To execute it from a clean kernel without changing the repository, check that the lock file is current and
-write the executed copy outside the repository:
+Depoyu değiştirmeden temiz kernel'den çalıştırmak için lock dosyasının güncel olduğunu kontrol edin; çalıştırılmış kopyayı depo dışına yazın:
 
 ```text
 uv lock --check
 uv run --locked --no-sync jupyter nbconvert --to notebook --execute labs/lab10/lab10_circular_transaction_network_analysis.ipynb --output lab10_final_verified.ipynb --output-dir <a temporary directory outside the repository>
 ```
 
-Run the cells from top to bottom ("Restart & Run All"); later cells reuse earlier variables. The final
-checkpoint cell re-checks stored results and complements a full run, but does not replace it. The committed
-notebook keeps its outputs cleared.
+Hücreleri yukarıdan aşağıya çalıştırın ("Restart & Run All"); sonraki hücreler önceki değişkenleri yeniden kullanır. Son kontrol noktası hücresi saklanan sonuçları yeniden kontrol eder ve tam çalıştırmayı tamamlar; ancak yerini almaz. Commit edilmiş notebook'un çıktıları temiz tutulur.
 
-## 9. Scope Constraints
+## 9. Kapsam Kısıtları
 
-- ~30-minute guided implementation, led by the instructor, with a 40-minute planning upper limit (target
-  durations only; not verified).
-- Participants are not expected to write all code from scratch.
-- Small static synthetic dataset (11 accounts, 17 edges), plus tiny fixtures for edge cases.
-- Three short Markdown-only student exercises and one static figure with two coordinated panels.
-- Basic assertion-based correctness validation and concise complexity analysis.
-- Independent execution from a clean kernel; no dependency on previous LABs.
-- No new dependencies, and no new architecture, design patterns, or class hierarchies.
-- Aggregated relationships only: no amounts, timestamps, or customer data.
+- Eğitmen eşliğinde ~30 dakikalık uygulama; planlama üst sınırı 40 dakika (yalnızca hedef süreler; doğrulanmadı).
+- Katılımcıların tüm kodu sıfırdan yazması beklenmez.
+- Küçük statik sentetik veri kümesi (11 hesap, 17 edge) ve edge case'ler için küçük fixture'lar.
+- Yalnızca Markdown içeren üç kısa öğrenci alıştırması ve iki eşgüdümlü panelli tek statik şekil.
+- Temel assertion tabanlı doğruluk doğrulaması ve kısa karmaşıklık analizi.
+- Temiz kernel'den bağımsız çalıştırma; önceki LAB'lara bağımlılık yok.
+- Yeni bağımlılık, mimari, design pattern veya sınıf hiyerarşisi yok.
+- Yalnızca toplulaştırılmış ilişkiler: tutar, zaman damgası veya müşteri verisi yok.
 
-### Instructional design review
+### Öğretim tasarımı incelemesi
 
-The 30-minute and 40-minute durations are planning targets. **No classroom duration has been measured.**
+30 ve 40 dakikalık süreler planlama hedefidir. **Sınıf süresi ölçülmemiştir.**
 
-- **Largest code cells:** Cell 17 (79 lines), Cell 13 (70), Cell 23 (70), and Cell 7 (65). None exceeds 80
-  lines. They are prepared material or hold several checks.
-- **Live or guided coding.** The iterative DFS with explicit stack frames, the discovery and finishing
-  orders (Cell 10), the transpose construction and the second-pass component discovery (Cell 12), and the
-  core mapping and deduplication of the condensation edges (Cell 16).
-- **Prepared demonstrations.** The input validation (Cell 4), the ground truth constants (Cell 7), the
-  fixtures and defensive assertions (Cells 8, 13, and 17), the canonicalization support, the figure
-  (Cell 19), the NetworkX reference and the mutual-reachability verification (Cells 22 to 24), and the final
-  checkpoint (Cell 29).
-- **Classroom bottlenecks.** The **finishing-order semantics** carry the most new ideas: a vertex is
-  completed after its neighbors, which is not the order of discovery. The **second pass on the transpose in
-  decreasing finishing order** is the second hard step, because the reason that each search stays inside one
-  component is a proof, not an observation. Explicit stack frames add a further load for participants who
-  are used to recursion.
-- **Why separate algorithm from validation.** The learning goal is the finishing order, the transpose, and
-  the second pass. The validation infrastructure builds trust in the result, but typing it would consume
-  the time that the algorithm needs. The notebook keeps the algorithm cells short and presents the
-  infrastructure as prepared material.
+- **En büyük kod hücreleri:** hücre 17 (79 satır), hücre 13 (70), hücre 23 (70), hücre 7 (65). Hiçbiri 80'i aşmaz. Hazırlanmış materyaldir veya birkaç kontrol içerir.
+- **Canlı veya rehberli kodlama.** Açık stack frame'lerle iterative DFS, discovery ve finishing order (hücre 10), transpose oluşturma ve ikinci geçiş component keşfi (hücre 12), condensation edge'lerinin temel eşleme ve tekilleştirilmesi (hücre 16).
+- **Hazırlanmış gösterimler.** Girdi doğrulama (hücre 4), ground truth sabitleri (hücre 7), fixture'lar ve savunmacı assertion'lar (hücre 8, 13, 17), canonicalization desteği, şekil (hücre 19), NetworkX referansı ve mutual-reachability doğrulaması (hücre 22–24), son kontrol noktası (hücre 29).
+- **Sınıf darboğazları.** **Finishing-order semantiği** en çok yeni fikri taşır: vertex komşularından sonra tamamlanır; bu, keşif sırası değildir. **Transpose üzerinde azalan finishing order ile ikinci geçiş**, ikinci zor adımdır; çünkü her aramanın tek component içinde kalmasının nedeni gözlem değil kanıttır. Açık stack frame'ler, recursion'a alışkın katılımcılar için ek yük getirir.
+- **Algoritma neden doğrulamadan ayrılır?** Öğrenme hedefi finishing order, transpose ve ikinci geçiştir. Doğrulama altyapısı sonuca güven oluşturur; ancak onu yazmak algoritmanın ihtiyaç duyduğu zamanı tüketir. Notebook algoritma hücrelerini kısa tutar ve altyapıyı hazırlanmış materyal olarak sunar.
 
-## 10. Out of Scope
+## 10. Kapsam Dışı
 
-- Real bank accounts or transactions
-- Actual customer identities
-- Fraud detection models
-- Money laundering classification
-- Transaction amount or timestamp analysis
+- Gerçek banka hesapları veya işlemleri
+- Gerçek müşteri kimlikleri
+- Dolandırıcılık tespit modelleri
+- Kara para aklama sınıflandırması
+- İşlem tutarı veya zaman damgası analizi
 - Cycle enumeration
-- Tarjan implementation
+- Tarjan uygulaması
 - Johnson cycle enumeration
-- Shortest-path optimization
-- Another topological sorting implementation
-- Dynamic or streaming SCC updates
+- Shortest-path optimizasyonu
+- Başka topological sorting uygulaması
+- Dinamik veya streaming SCC güncellemeleri
 - Distributed graph processing
-- Graph databases
-- Production risk scoring
-- Performance benchmarking
-- Additional dependencies
+- Graph database'ler
+- Production risk puanlama
+- Performans benchmarking
+- Ek bağımlılıklar
 
-## 11. Acceptance Criteria
+## 11. Kabul Kriterleri
 
-Finite structural values are compared exactly. The criteria were evaluated against the completed notebook.
-The results are listed after the table.
+Sonlu yapısal değerler tam eşitlikle karşılaştırılır. Kriterler tamamlanmış notebook'a göre değerlendirildi. Sonuçlar tablodan sonra listelenir.
 
-| # | Criterion | Validation method |
+| # | Kriter | Doğrulama yöntemi |
 |---|---|---|
-| AC-1 | Invalid graph inputs raise `ValueError` | Assert `ValueError` for a vertex or edge container that is not a list, a blank, duplicate, or non-string vertex identifier, an edge that is not a two-element tuple, an unknown or non-string endpoint, and a duplicate directed edge |
-| AC-2 | The structural dataset ground truth matches the approved values | Assert 11 vertices, 17 directed edges, 1 self-loop (`K`), the isolated vertex `J`, 10 internal component edges, 7 edges between components, and 5 unique condensation edges |
-| AC-3 | Canonical vertex, edge, and neighbor ordering is deterministic | Assert sorted vertices, sorted neighbor lists, sorted canonical edges, every vertex present as an adjacency key (including `J` and sinks), and the same result for reordered input |
-| AC-4 | The first-pass DFS finishing order is correct and covers every vertex exactly once | Assert the order `["K", "I", "H", "G", "F", "E", "D", "C", "B", "A", "J"]`, 11 distinct vertices, and that it differs from the discovery order |
-| AC-5 | The transpose reverses every edge while preserving all vertices and self-loops | Assert that every edge `(u, v)` appears as `(v, u)`, the same edge count, all 11 vertices, the self-loop `K → K`, and the sorted neighbor lists |
-| AC-6 | The custom Kosaraju returns the approved complete SCC partition | Exact comparison with the six canonical components and the second-pass root order `["J", "A", "D", "F", "G", "K"]` |
-| AC-7 | Every vertex belongs to exactly one non-empty component | Assert that the components are non-empty, pairwise disjoint, and cover all 11 vertices |
-| AC-8 | Canonical component IDs and the vertex-to-component mapping are deterministic | Assert IDs `0` to `5` in lexicographic order, the approved mapping, the sizes `[3, 2, 1, 3, 1, 1]`, and an identical result for reordered input |
-| AC-9 | Cyclic classification handles multi-vertex SCCs, singleton SCCs, and self-loops | Assert the cyclic IDs `[0, 1, 3, 5]`, the non-cyclic IDs `[2, 4]`, 9 cyclic vertices, and the fixtures for singletons with and without a self-loop |
-| AC-10 | The condensation graph contains the approved component vertices and deduplicated edges | Exact comparison with 6 vertices and the edges `[(0, 1), (0, 2), (1, 2), (2, 3), (3, 5)]`, with no self-loops and no duplicates |
-| AC-11 | The condensation graph is acyclic and preserves isolated components | Assert acyclicity, and that component 4 has no incident edge; check the isolated-vertex and chain fixtures |
-| AC-12 | Independent NetworkX and mutual-reachability verification agree with the custom results | Compare the normalized partition, sizes, cyclic classification, condensation vertices and edges, and acyclicity with NetworkX built from the raw inputs, and compare the reachability of all ordered vertex pairs with the SCC membership, on the baseline and on the fixtures |
-| AC-13 | Raw inputs, stored adjacency, and stored transpose remain unchanged | Compare deep copies taken before and after every operation |
-| AC-14 | The notebook executes independently from a clean kernel | Clean-kernel execution with `jupyter nbconvert --execute`, without imports of earlier notebooks |
-| AC-15 | The notebook satisfies the approved instructional scope, cell count, and code budget | Cell counts within the Section 8 targets, three exercises, one two-panel figure, code lines within the approved budget of Section 8, and no Section 10 items present |
+| AC-1 | Geçersiz graph girdileri `ValueError` üretir | Liste olmayan vertex/edge kapsayıcısı, boş/yinelenen/string olmayan vertex tanımlayıcısı, iki elemanlı tuple olmayan edge, bilinmeyen/string olmayan uç ve yinelenen directed edge için `ValueError` oluştuğunu doğrulayın |
+| AC-2 | Yapısal veri kümesi ground truth'u onaylı değerlerle eşleşir | 11 vertex, 17 directed edge, 1 self-loop (`K`), izole vertex `J`, 10 dahili component edge'i, component'ler arası 7 edge ve 5 benzersiz condensation edge'i doğrulayın |
+| AC-3 | Canonical vertex, edge ve komşu sıralaması deterministic'tir | Sıralı vertex'ler, sıralı komşu listeleri, sıralı canonical edge'ler, her vertex'in adjacency anahtarı olarak bulunması (`J` ve sink'ler dahil) ve yeniden sıralanmış girdide aynı sonucu doğrulayın |
+| AC-4 | İlk geçiş DFS finishing order doğrudur ve her vertex'i tam bir kez kapsar | `["K", "I", "H", "G", "F", "E", "D", "C", "B", "A", "J"]` sırasını, 11 farklı vertex'i ve discovery order'dan farklı olduğunu doğrulayın |
+| AC-5 | Transpose tüm vertex ve self-loop'ları koruyarak her edge'i ters çevirir | Her `(u, v)` edge'inin `(v, u)` olarak bulunduğunu, aynı edge sayısını, 11 vertex'in tümünü, `K → K` self-loop'unu ve sıralı komşu listelerini doğrulayın |
+| AC-6 | Özel Kosaraju onaylı tam SCC partition'ını döndürür | Altı canonical component ve ikinci geçiş kök sırası `["J", "A", "D", "F", "G", "K"]` ile tam karşılaştırma |
+| AC-7 | Her vertex tam bir boş olmayan component'e aittir | Component'lerin boş olmadığını, ikişerli ayrık olduğunu ve 11 vertex'in tümünü kapsadığını doğrulayın |
+| AC-8 | Canonical component kimlikleri ve vertex-component eşlemesi deterministic'tir | Lexicographic sırada `0`–`5` kimliklerini, onaylı eşlemeyi, `[3, 2, 1, 3, 1, 1]` boyutlarını ve yeniden sıralanmış girdide aynı sonucu doğrulayın |
+| AC-9 | Cyclic sınıflandırma çok vertex'li SCC, singleton SCC ve self-loop'ları ele alır | Cyclic kimlikler `[0, 1, 3, 5]`, non-cyclic kimlikler `[2, 4]`, 9 cyclic vertex ve self-loop'lu/self-loop'suz singleton fixture'larını doğrulayın |
+| AC-10 | Condensation graph onaylı component vertex'lerini ve tekilleştirilmiş edge'leri içerir | Self-loop ve tekrar olmadan 6 vertex ve `[(0, 1), (0, 2), (1, 2), (2, 3), (3, 5)]` edge'leriyle tam karşılaştırma |
+| AC-11 | Condensation graph acyclic'tir ve izole component'leri korur | Acyclicity'yi ve component 4'ün hiçbir incident edge'i olmadığını doğrulayın; izole vertex ve zincir fixture'larını kontrol edin |
+| AC-12 | Bağımsız NetworkX ve mutual-reachability doğrulaması özel sonuçlarla uyumludur | Baseline ve fixture'larda normalize partition, boyutlar, cyclic sınıflandırma, condensation vertex/edge'leri ve acyclicity'yi ham girdilerden oluşturulmuş NetworkX ile karşılaştırın; tüm sıralı vertex çiftlerinin reachability'sini SCC üyeliğiyle karşılaştırın |
+| AC-13 | Ham girdiler, saklanan adjacency ve transpose değişmez | Her işlemden önce ve sonra alınan deep copy'leri karşılaştırın |
+| AC-14 | Notebook temiz kernel'den bağımsız çalışır | Önceki notebook'ları içe aktarmadan `jupyter nbconvert --execute` ile temiz kernel'de çalıştırma |
+| AC-15 | Notebook onaylı öğretim kapsamını, hücre sayısını ve kod bütçesini karşılar | Bölüm 8 hedeflerine uygun hücre sayıları, üç alıştırma, iki panelli tek şekil, Bölüm 8'in onaylı bütçesinde kod satırları ve Bölüm 10 öğelerinin olmaması |
 
-### Final validation results
+### Son doğrulama sonuçları
 
-Every criterion was evaluated against the completed notebook with Restart & Run All equivalents (a clean
-namespace and a clean kernel). The evidence names the notebook cell that provides it (cells are numbered
-from 0).
+Her kriter, Restart & Run All eşdeğerleriyle (temiz namespace ve temiz kernel) tamamlanmış notebook'a göre değerlendirildi. Kanıt, onu sağlayan notebook hücresini belirtir (hücreler 0'dan numaralanır).
 
-| # | Status | Evidence |
+| # | Durum | Kanıt |
 |---|---|---|
-| AC-1 | PASS | Cells 4 and 8: 14 invalid inputs raised `ValueError` with the expected message, and the raw inputs stayed unchanged |
-| AC-2 | PASS | Cells 7, 17, and 29: 11 vertices, 17 directed edges, 1 self-loop (`K`), the isolated vertex `J`, 10 internal edges, 7 edges between components, 5 unique condensation edges |
-| AC-3 | PASS | Cells 5, 7, 8, and 13: sorted vertices, neighbor lists, and canonical edges, every vertex a key (including `J` and the sinks), and the same result for the reordered baseline |
-| AC-4 | PASS | Cells 7, 10, 13, and 29: the exact finishing order, 11 distinct vertices, and a discovery order that differs from it |
-| AC-5 | PASS | Cells 12 and 13: every edge reversed, 17 edges, 11 vertices, the self-loop `K → K`, sorted lists, and the double transpose restores the original |
-| AC-6 | PASS | Cells 13 and 29: the six canonical components and the second-pass roots `["J", "A", "D", "F", "G", "K"]` |
-| AC-7 | PASS | Cell 13: non-empty, pairwise disjoint components that cover all 11 vertices, for the baseline and the nine fixtures of that section |
-| AC-8 | PASS | Cells 13, 23, and 24: IDs `0` to `5`, the approved mapping, the sizes `[3, 2, 1, 3, 1, 1]`, and the identical reordered result |
-| AC-9 | PASS | Cells 17, 24, and 29: cyclic IDs `[0, 1, 3, 5]`, non-cyclic IDs `[2, 4]`, 9 cyclic vertices, and the singleton fixtures with and without a self-loop |
-| AC-10 | PASS | Cells 17 and 29: 6 vertices and the edges `[(0, 1), (0, 2), (1, 2), (2, 3), (3, 5)]`, no self-loops, no duplicates, and the 7 original edges that produce them |
-| AC-11 | PASS | Cells 17, 23, and 24: component 4 is isolated, the isolated-vertex and chain fixtures hold, and the acyclicity was checked on the reference and, separately, on the custom condensation, including the reverse-ID fixture |
-| AC-12 | PASS | Cells 22 to 24 and 29: 11 scenarios, 44 reachability queries, and 316 ordered pairs (86 mutual, 230 not mutual) agree with the custom results |
-| AC-13 | PASS | Cells 8, 13, 17, 23, 24, and 29: deep-copy snapshots of the inputs, the stored adjacency, transpose, components, and condensation, taken before the checks |
-| AC-14 | PASS | `jupyter nbconvert --execute` from a clean kernel, directly and through `uv run --locked --no-sync`, after `uv lock --check`, with no earlier-notebook imports |
-| AC-15 | PASS with approved exceptions | 30 cells (15 Markdown, 15 code), three exercises, one two-panel figure, no Section 10 items implemented. The code budget is 661 lines, within the approved stage budgets. The original 550–650 target was not achieved |
+| AC-1 | PASS | Hücre 4 ve 8: 14 geçersiz girdi beklenen mesajla `ValueError` üretti; ham girdiler değişmedi |
+| AC-2 | PASS | Hücre 7, 17 ve 29: 11 vertex, 17 directed edge, 1 self-loop (`K`), izole vertex `J`, 10 dahili edge, component'ler arası 7 edge, 5 benzersiz condensation edge |
+| AC-3 | PASS | Hücre 5, 7, 8 ve 13: sıralı vertex'ler, komşu listeleri ve canonical edge'ler, her vertex'in anahtar olması (`J` ve sink'ler dahil), yeniden sıralanmış baseline için aynı sonuç |
+| AC-4 | PASS | Hücre 7, 10, 13 ve 29: tam finishing order, 11 farklı vertex ve ondan farklı discovery order |
+| AC-5 | PASS | Hücre 12 ve 13: her edge ters çevrilir, 17 edge, 11 vertex, `K → K` self-loop'u, sıralı listeler; çift transpose orijinali geri getirir |
+| AC-6 | PASS | Hücre 13 ve 29: altı canonical component ve ikinci geçiş kökleri `["J", "A", "D", "F", "G", "K"]` |
+| AC-7 | PASS | Hücre 13: baseline ve bölümün dokuz fixture'ı için 11 vertex'in tümünü kapsayan, boş olmayan, ikişerli ayrık component'ler |
+| AC-8 | PASS | Hücre 13, 23 ve 24: `0`–`5` kimlikleri, onaylı eşleme, `[3, 2, 1, 3, 1, 1]` boyutları ve aynı yeniden sıralanmış sonuç |
+| AC-9 | PASS | Hücre 17, 24 ve 29: cyclic kimlikler `[0, 1, 3, 5]`, non-cyclic kimlikler `[2, 4]`, 9 cyclic vertex, self-loop'lu/self-loop'suz singleton fixture'ları |
+| AC-10 | PASS | Hücre 17 ve 29: 6 vertex ve `[(0, 1), (0, 2), (1, 2), (2, 3), (3, 5)]` edge'leri; self-loop ve tekrar yok; bunları üreten 7 orijinal edge |
+| AC-11 | PASS | Hücre 17, 23 ve 24: component 4 izoledir, izole vertex ve zincir fixture'ları geçerlidir; acyclicity, reverse-ID fixture'ı dahil referansta ve ayrı olarak özel condensation üzerinde kontrol edildi |
+| AC-12 | PASS | Hücre 22–24 ve 29: 11 senaryo, 44 reachability sorgusu, 316 sıralı çift (86 mutual, 230 mutual değil) özel sonuçlarla uyumludur |
+| AC-13 | PASS | Hücre 8, 13, 17, 23, 24 ve 29: kontrollerden önce alınan girdi, saklanan adjacency, transpose, component ve condensation deep-copy snapshot'ları |
+| AC-14 | PASS | `uv lock --check` sonrasında, önceki notebook import'ları olmadan temiz kernel'de doğrudan ve `uv run --locked --no-sync` üzerinden `jupyter nbconvert --execute` |
+| AC-15 | Onaylı istisnalarla PASS | 30 hücre (15 Markdown, 15 kod), üç alıştırma, iki panelli tek şekil; Bölüm 10 öğeleri uygulanmadı. Kod bütçesi 661 satır, onaylı aşama bütçeleri içinde. İlk 550–650 hedefine ulaşılamadı |
 
-**Independent validation metrics.** These are different counts and must not be added into one test total.
+**Bağımsız doğrulama metrikleri.** Bunlar farklı sayımlardır; tek test toplamında birleştirilmemelidir.
 
-| Metric | Baseline | Fixtures | Combined |
+| Metrik | Baseline | Fixture'lar | Birleşik |
 |---|---:|---:|---:|
-| Reference scenarios | 1 | 10 | 11 |
-| SCC partition comparisons | 1 | 10 | 11 |
-| Vertex membership comparisons | 11 | 33 | 44 |
-| Cyclic classification comparisons | 1 | 10 | 11 |
-| Condensation comparisons | 1 | 10 | 11 |
-| Reference DAG checks | 1 | 10 | 11 |
-| Custom DAG checks | 1 | 10 | 11 |
-| Reachability queries | 11 | 33 | 44 |
-| Ordered vertex-pair comparisons | 121 | 195 | 316 |
-| Mutually reachable pairs | 25 | 61 | 86 |
-| Non-mutually-reachable pairs | 96 | 134 | 230 |
+| Referans senaryolar | 1 | 10 | 11 |
+| SCC partition karşılaştırmaları | 1 | 10 | 11 |
+| Vertex üyelik karşılaştırmaları | 11 | 33 | 44 |
+| Cyclic sınıflandırma karşılaştırmaları | 1 | 10 | 11 |
+| Condensation karşılaştırmaları | 1 | 10 | 11 |
+| Referans DAG kontrolleri | 1 | 10 | 11 |
+| Özel DAG kontrolleri | 1 | 10 | 11 |
+| Reachability sorguları | 11 | 33 | 44 |
+| Sıralı vertex çifti karşılaştırmaları | 121 | 195 | 316 |
+| Mutually reachable çiftler | 25 | 61 | 86 |
+| Mutually reachable olmayan çiftler | 96 | 134 | 230 |
 
-The ordered pairs include the diagonal, and the number of mutually reachable pairs equals the sum of the
-squared component sizes. The reordered baseline repeats the topology of the baseline, so the 11 scenarios
-are not 11 different graph shapes. Passing these focused scenarios does not establish that the code is
-correct for every graph.
+Sıralı çiftler köşegeni içerir; mutually reachable çift sayısı component boyutlarının kareleri toplamına eşittir. Yeniden sıralanmış baseline, baseline'ın topolojisini tekrarlar; dolayısıyla 11 senaryo, 11 farklı graph şekli değildir. Bu odaklı senaryoların geçmesi, kodun her graph için doğru olduğunu ortaya koymaz.
 
-**Checks that were not verified.**
+**Doğrulanmamış kontroller.**
 
-- The palette validator of the visualization guidance was **not** run, because Node.js is not available.
-- The rendering of the notebook in JupyterLab, in a browser, or with LaTeX was **not** inspected. The HTML
-  export succeeded, which shows that the export works, not how the page looks.
-- No classroom duration was measured.
+- Node.js mevcut olmadığı için görselleştirme rehberinin palet doğrulayıcısı **çalıştırılmadı**.
+- Notebook'un JupyterLab, tarayıcı veya LaTeX ile render'ı **incelenmedi**. HTML dışa aktarımı başarılı oldu; bu, dışa aktarımın çalıştığını gösterir, sayfanın nasıl göründüğünü değil.
+- Sınıf süresi ölçülmedi.
 
-The figure was inspected as a PNG (1027 × 513 pixels): both panels, the two pairs of opposite edges, the
-self-loop of `K`, the isolated `J`, and the isolated component 4 are visible, and the colors identify
-components, not risk.
+Şekil PNG olarak (1027 × 513 piksel) incelendi: iki panel, iki zıt edge çifti, `K` self-loop'u, izole `J` ve izole component 4 görünür; renkler riski değil component'leri tanımlar.
 
-AC-15 is documented separately: the code budget exceeds the original plan through approved stage
-exceptions, listed under "Final notebook and code budget" in Section 8.
+AC-15 ayrı belgelenir: kod bütçesi, Bölüm 8'de "Son notebook ve kod bütçesi" altında listelenen onaylı aşama istisnalarıyla ilk planı aşar.
 
-## 12. Development Roadmap
+## 12. Geliştirme Yol Haritası
 
-| Stage | Description | Status |
+| Aşama | Açıklama | Durum |
 |---|---|---|
-| Stage 01 | Business Problem & Scope | Completed |
-| Stage 02 | Synthetic Dataset & Graph Modeling | Completed |
-| Stage 03 | Kosaraju Strongly Connected Components | Completed |
-| Stage 04 | Condensation Graph & Visualization | Completed |
-| Stage 05 | Independent Correctness & Complexity | Completed |
-| Stage 06 | Engineering Decision & Final Validation | Completed |
+| Aşama 01 | İş Problemi ve Kapsam | Tamamlandı |
+| Aşama 02 | Sentetik Veri Kümesi ve Graph Modelleme | Tamamlandı |
+| Aşama 03 | Kosaraju Strongly Connected Components | Tamamlandı |
+| Aşama 04 | Condensation Graph ve Görselleştirme | Tamamlandı |
+| Aşama 05 | Bağımsız Doğruluk ve Karmaşıklık | Tamamlandı |
+| Aşama 06 | Mühendislik Kararı ve Son Doğrulama | Tamamlandı |
 
-Each stage requires approval before the next begins.
+Bir sonraki aşama başlamadan önce her aşama onay gerektirir.
 
-## 13. Expected Learning Outcomes
+## 13. Beklenen Öğrenme Çıktıları
 
-Participants will be able to:
+Katılımcılar:
 
-- Explain why mutual reachability, and not a single cycle or a fraud signal, defines a strongly connected
-  component, and why an SCC need not lie on one simple cycle.
-- Distinguish weak from strong connectivity, using the baseline as an example.
-- Explain why every vertex belongs to exactly one SCC, and why a singleton is an SCC without a self-loop.
-- Compute the DFS finishing order with an iterative DFS, and explain how it differs from the discovery
-  order.
-- Build the transpose graph, and run the second pass in decreasing finishing order to collect the
-  components.
-- Explain why the second pass collects exactly one component per root.
-- Canonicalize the components so that the result does not depend on the input order.
-- Classify multi-vertex components, singleton components, and self-loops as cyclic or non-cyclic.
-- Build the condensation graph, deduplicate its edges, and explain why it is a DAG.
-- Verify the result against an independent reference and an independent reachability check.
-- State the complexity of each phase, and explain why the end-to-end result with deterministic sorting is
-  not linear although the core algorithm is.
-- Explain why a structural property of an aggregated graph is not a fraud decision, and treat the data as
-  synthetic.
+- Strongly connected component'i tek cycle veya dolandırıcılık sinyalinin değil, mutual reachability'nin neden tanımladığını ve SCC'nin neden tek simple cycle üzerinde bulunmak zorunda olmadığını açıklayabilir.
+- Baseline örneğiyle weak ve strong connectivity ayrımını yapabilir.
+- Her vertex'in neden tam bir SCC'ye ait olduğunu ve self-loop'suz singleton'ın neden SCC olduğunu açıklayabilir.
+- Iterative DFS ile DFS finishing order hesaplayabilir; discovery order'dan farkını açıklayabilir.
+- Transpose graph oluşturabilir; component'leri toplamak için ikinci geçişi azalan finishing order ile çalıştırabilir.
+- İkinci geçişin kök başına neden tam bir component topladığını açıklayabilir.
+- Sonuç girdi sırasına bağlı olmayacak şekilde component'leri canonical hale getirebilir.
+- Çok vertex'li component'leri, singleton component'leri ve self-loop'ları cyclic veya non-cyclic olarak sınıflandırabilir.
+- Condensation graph oluşturabilir, edge'lerini tekilleştirebilir; neden DAG olduğunu açıklayabilir.
+- Sonucu bağımsız referans ve bağımsız reachability kontrolüne karşı doğrulayabilir.
+- Her aşamanın karmaşıklığını belirtebilir; çekirdek algoritma doğrusal olsa da deterministic sıralamalı uçtan uca sonucun neden doğrusal olmadığını açıklayabilir.
+- Toplulaştırılmış graph'ın yapısal özelliğinin neden dolandırıcılık kararı olmadığını açıklayabilir; veriyi sentetik olarak değerlendirebilir.
+
