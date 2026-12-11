@@ -1,149 +1,118 @@
-# LAB 08 — Multi-Constraint Payment Routing Engine
+# LAB 08 — Çok Kısıtlı Ödeme Yönlendirme Motoru
 
-## 1. Overview
+## 1. Genel Bakış
 
-| Item | Value |
+| Öğe | Değer |
 |---|---|
-| Lab | 08 |
-| Title | Multi-Constraint Payment Routing Engine |
-| Session | Day 02 — Session 08 |
-| Topic | Hop- and Risk-Constrained Shortest Paths with Multi-Dimensional Dynamic Programming |
-| Language | Python 3.12 |
-| Format | Jupyter Notebook, instructor-led |
+| Laboratuvar | 08 |
+| Başlık | Çok Kısıtlı Ödeme Yönlendirme Motoru |
+| Oturum | Gün 02 — Oturum 08 |
+| Konu | Multi-Dimensional Dynamic Programming ile Hop ve Risk Kısıtlı Shortest Path Problemleri |
+| Dil | Python 3.12 |
+| Biçim | Jupyter Notebook, eğitmen eşliğinde |
 | Notebook | `labs/lab08/lab08_multi_constraint_payment_routing.ipynb` |
-| Target Hands-on Duration | ~30 minutes, with a 40-minute planning upper limit; an unverified planning target, not yet validated in a real classroom |
-| Data | Fully synthetic |
+| Hedef Uygulama Süresi | ~30 dakika, planlanan üst sınır 40 dakika; doğrulanmamış planlama hedefidir, gerçek bir sınıfta henüz doğrulanmamıştır |
+| Veri | Tamamen sentetik |
 
-This lab finds the cheapest interbank payment route that uses **at most K hops** and consumes **at most
-R risk units**. LAB 07 showed that one distance per vertex is not enough under a hop budget. This lab
-adds a second resource, so the state grows from `(hops used, vertex)` to
-`(hops used, risk consumed, vertex)`. Participants fill a dense three-dimensional dynamic programming
-table layer by layer, select the best state across both budgets, reconstruct the route through
-predecessor states, and study how the two budgets change the optimal cost and how the state space grows.
+Bu laboratuvar **en fazla K hop** kullanan ve **en fazla R risk birimi** tüketen en ucuz bankalar arası ödeme rotasını bulur. LAB 07, hop bütçesi altında vertex başına tek distance değerinin yeterli olmadığını gösterdi. Bu laboratuvar ikinci bir kaynak ekler; state `(hops used, vertex)` biçiminden `(hops used, risk consumed, vertex)` biçimine büyür. Katılımcılar dense, üç boyutlu dynamic programming tablosunu katman katman doldurur, her iki bütçe içinde en iyi state'i seçer, predecessor state'leri üzerinden rotayı yeniden kurar ve iki bütçenin optimal maliyeti nasıl değiştirdiğini ve state space'in nasıl büyüdüğünü inceler.
 
-The lab reuses the LAB 07 graph topology and edge weights as a copy and adds a risk score to every edge.
-It is **independent** of LAB 01 through LAB 07: the notebook imports nothing from earlier notebooks. It
-is a mathematical optimization exercise, not a production payment routing engine.
+Laboratuvar, LAB 07'nin graph topolojisini ve edge ağırlıklarını kopya olarak yeniden kullanır ve her edge'e risk puanı ekler. LAB 01–LAB 07'den **bağımsızdır**: notebook önceki notebook'lardan hiçbir şey import etmez. Üretim ortamında bir ödeme yönlendirme motoru değil, matematiksel optimizasyon alıştırmasıdır.
 
-## 2. Business Problem
+## 2. İş Problemi
 
-An originating bank must send a payment to a beneficiary bank through correspondent banks, payment hubs,
-clearing banks, and settlement providers. Every directed hop has a synthetic integer **routing cost** and
-a synthetic integer **risk score**. The objective is to find a route of **minimum total cost** that
-satisfies two hard constraints:
+Gönderen banka, muhabir bankalar, ödeme merkezleri, takas bankaları ve mutabakat sağlayıcıları üzerinden alıcı bankaya ödeme göndermelidir. Her directed hop'un sentetik tamsayı **yönlendirme maliyeti** ve sentetik tamsayı **risk puanı** vardır. Amaç, iki hard constraint'i sağlayan **minimum toplam maliyetli** rotayı bulmaktır:
 
-- **Maximum hop budget `K`:** the route uses at most `K` hops.
-- **Maximum cumulative risk budget `R`:** the risk scores along the route add up to at most `R`.
+- **Maksimum hop bütçesi `K`:** rota en fazla `K` hop kullanır.
+- **Maksimum birikimli risk bütçesi `R`:** rota boyunca risk puanlarının toplamı en fazla `R` olur.
 
-**A hop is one directed edge traversal, not an intermediate institution.** A route with `k` hops has `k`
-edges and passes through `k − 1` intermediate institutions.
+**Hop, bir directed edge geçişidir; aracı kurum değildir.** `k` hop içeren rota `k` edge içerir ve `k − 1` aracı kurumdan geçer.
 
-Both constraints are **hard**. A route that violates either one is infeasible, however cheap it is.
-**Risk is not a weighted component of the cost function.** The notebook never trades cost against risk,
-and it does not compute a combined score.
+İki kısıt da **hard** niteliğindedir. Herhangi birini ihlal eden rota, ne kadar ucuz olursa olsun uygun değildir. **Risk, maliyet fonksiyonunun ağırlıklı bir bileşeni değildir.** Notebook maliyet ile risk arasında ödünleşim yapmaz ve birleşik puan hesaplamaz.
 
-The lab answers the following questions:
+Laboratuvar şu soruları yanıtlar:
 
-- What is the cheapest feasible route under a hop budget and a risk budget?
-- Why can the unconstrained minimum-cost route be infeasible?
-- Why is a hop budget alone not enough?
-- Why must the state contain both the hops used and the risk consumed?
-- How do the two budgets change feasibility and the optimal cost?
-- How does the state space grow when a resource dimension is added?
+- Hop ve risk bütçeleri altında en ucuz uygun rota hangisidir?
+- Kısıtsız minimum maliyetli rota neden uygun olmayabilir?
+- Yalnızca hop bütçesi neden yeterli değildir?
+- State neden hem kullanılan hop'u hem tüketilen riski içermelidir?
+- İki bütçe uygunluğu ve optimal maliyeti nasıl değiştirir?
+- Kaynak boyutu eklendiğinde state space nasıl büyür?
 
-### Cost and risk model
+### Maliyet ve risk modeli
 
-All costs and risks are **synthetic, additive, non-negative integer scores**. They are not real payment
-fees, currency amounts, or measurements of actual banking risk. The graph and its edge attributes stay
-fixed during each optimization run.
+Tüm maliyet ve riskler **sentetik, toplamsal, negatif olmayan tamsayı puanlarıdır**. Gerçek ödeme ücretleri, parasal tutarlar veya gerçek bankacılık riski ölçümleri değildir. Graph ve edge özellikleri her optimizasyon çalışması sırasında sabit kalır.
 
-### Why the constraints matter
+### Kısıtlar neden önemlidir?
 
-On the baseline network, with source `A`, target `F`, `K = 3`, and `R = 4`:
+Baseline ağda source `A`, target `F`, `K = 3` ve `R = 4` için:
 
-| Question | Best route | Cost | Hops | Risk | Feasible for `K = 3`, `R = 4`? |
+| Soru | En iyi rota | Maliyet | Hop | Risk | `K = 3`, `R = 4` için uygun mu? |
 |---|---|---:|---:|---:|---|
-| Unconstrained minimum cost | `A → C → B → D → E → F` | 10 | 5 | 10 | No: 5 hops and risk 10 |
-| Hop budget only, `K = 3` | `A → B → D → F` | 16 | 3 | 5 | No: risk 5 exceeds 4 |
-| Risk budget only, `R = 4` | `A → C → D → E → F` | 14 | 4 | 4 | No: 4 hops exceed 3 |
-| Both budgets | `A → C → D → F` | 17 | 3 | 4 | Yes |
+| Kısıtsız minimum maliyet | `A → C → B → D → E → F` | 10 | 5 | 10 | Hayır: 5 hop ve 10 risk |
+| Yalnızca hop bütçesi, `K = 3` | `A → B → D → F` | 16 | 3 | 5 | Hayır: 5 risk, 4'ü aşar |
+| Yalnızca risk bütçesi, `R = 4` | `A → C → D → E → F` | 14 | 4 | 4 | Hayır: 4 hop, 3'ü aşar |
+| İki bütçe | `A → C → D → F` | 17 | 3 | 4 | Evet |
 
-- **Feasibility.** The cheapest route of each single-constraint problem violates the other constraint.
-  A budget pair can also leave no feasible route at all. For `K = 2`, `R = 4` no route exists.
-- **Optimality.** Every added constraint shrinks the set of feasible routes, so the optimal cost can only
-  stay equal or rise. The cost 17 under both budgets is at least the costs 16 and 14 under one budget.
-- **Why one constraint is not enough.** A hop budget limits the length of a route, but it says nothing
-  about the risk of its edges. The cheapest route under `K = 3` has risk 5, so it breaks the risk budget.
-- **Why both must be in the state.** The cost of a partial route does not tell what it may still do. The
-  hops left and the risk left both decide which edges can follow. A state without them cannot
-  decide whether a continuation is allowed.
-- **State growth.** Every added resource dimension multiplies the number of states by the size of its
-  budget range. The dense table of LAB 07 holds `(K + 1)V` states. This lab holds `(K + 1)(R + 1)V`.
+- **Feasibility.** Her tek kısıtlı problemin en ucuz rotası diğer kısıtı ihlal eder. Bir bütçe çifti hiçbir uygun rota da bırakmayabilir. `K = 2`, `R = 4` için rota yoktur.
+- **Optimality.** Eklenen her kısıt uygun rota kümesini daraltır; optimal maliyet yalnızca aynı kalabilir veya artabilir. İki bütçe altında 17 olan maliyet, tek bütçe altındaki 16 ve 14 maliyetlerinden küçük değildir.
+- **Tek kısıt neden yeterli değildir?** Hop bütçesi rota uzunluğunu sınırlar; edge riskleri hakkında bilgi vermez. `K = 3` altındaki en ucuz rotanın riski 5'tir; risk bütçesini aşar.
+- **State neden ikisini de içermelidir?** Kısmi rotanın maliyeti, hâlâ neler yapabileceğini belirtmez. Kalan hop ve risk, hangi edge'lerin izlenebileceğini birlikte belirler. Bunları içermeyen state, devamına izin verilip verilmediğini belirleyemez.
+- **State büyümesi.** Eklenen her kaynak boyutu, state sayısını bütçe aralığının boyutuyla çarpar. LAB 07'nin dense tablosu `(K + 1)V` state tutar. Bu laboratuvar `(K + 1)(R + 1)V` state tutar.
 
-### Assumptions
+### Varsayımlar
 
-- Edge costs and risks are additive and independent of the selected route.
-- The graph, the edge attributes, and both budgets are fixed during each optimization run.
-- The only constraints are the hop budget and the risk budget. There are no capacity or liquidity
-  constraints.
-- No payment is executed.
+- Edge maliyet ve riskleri toplamsaldır; seçilen rotadan bağımsızdır.
+- Graph, edge özellikleri ve iki bütçe her optimizasyon çalışması sırasında sabittir.
+- Tek kısıtlar hop ve risk bütçeleridir. Kapasite veya likidite kısıtları yoktur.
+- Hiçbir ödeme gerçekleştirilmez.
 
-This is a **mathematical optimization problem**, not a production payment routing engine.
+Bu bir **matematiksel optimizasyon problemidir**; üretim ortamında ödeme yönlendirme motoru değildir.
 
-## 3. Learning Objectives
+## 3. Öğrenme Hedefleri
 
-After this lab, participants can:
+Bu laboratuvardan sonra katılımcılar:
 
-- Explain why one value per vertex, or one value per `(hops used, vertex)`, is not enough under a hop
-  budget and a risk budget.
-- Define the expanded state `(k, r, v)` and write the multi-dimensional recurrence.
-- Fill a dense dynamic programming table from a base case, reading only the previous hop layer and the
-  correct previous risk state.
-- Store predecessor states as `(previous vertex, previous risk)` and reconstruct a route that decreases
-  the hop layer by exactly one per step.
-- Select the best target state across all hop layers and all risk values with an explicit tie-breaking
-  order.
-- Handle infeasible budgets, zero budgets, and source-equals-target consistently.
-- Explain why exact-state walks may repeat vertices while a selected optimal route need not.
-- Distinguish a single-constraint optimum from the multi-constraint optimum on the same graph.
-- Verify a dense table with an independent bounded walk enumeration.
-- State the time and space complexity of each phase, and explain why the bounds are pseudo-polynomial.
-- Describe how the optimal cost changes with the hop budget and the risk budget, and how the state space
-  grows with each resource dimension.
+- Hop ve risk bütçeleri altında vertex başına veya `(hops used, vertex)` başına tek değerin neden yeterli olmadığını açıklayabilir.
+- Genişletilmiş `(k, r, v)` state'ini tanımlayıp multi-dimensional recurrence bağıntısını yazabilir.
+- Yalnızca önceki hop katmanını ve doğru önceki risk state'ini okuyarak base case'ten dense dynamic programming tablosu doldurabilir.
+- Predecessor state'lerini `(previous vertex, previous risk)` olarak saklayabilir ve her adımda hop katmanını tam bir azaltan rota kurabilir.
+- Açık tie-breaking sırasıyla tüm hop katmanları ve risk değerleri arasından en iyi hedef state'i seçebilir.
+- Uygun çözümü olmayan bütçeleri, sıfır bütçeleri ve source ile target'ın eşitliğini tutarlı biçimde işleyebilir.
+- Exact-state walk'larda vertex'ler tekrarlanabilirken seçilen optimal rotada neden gerekmediğini açıklayabilir.
+- Aynı graph üzerinde tek kısıtlı optimumu çok kısıtlı optimumdan ayırabilir.
+- Dense tabloyu bağımsız bounded walk enumeration ile doğrulayabilir.
+- Her aşamanın zaman ve alan karmaşıklığını belirtip sınırların neden pseudo-polynomial olduğunu açıklayabilir.
+- Optimal maliyetin hop ve risk bütçeleriyle nasıl değiştiğini, state space'in her kaynak boyutuyla nasıl büyüdüğünü açıklayabilir.
 
-## 4. Prerequisites
+## 4. Ön Koşullar
 
-- Python basics: functions, lists, dictionaries, sets, tuples.
-- Exact-hop dynamic programming from LAB 07: the state `(k, v)`, the base case, previous-layer
-  transitions, layer-aware predecessors, and route reconstruction.
-- Shortest path vocabulary from LAB 06 (weighted directed graph, edge relaxation, predecessor mapping,
-  unreachable vertices represented by `math.inf`).
-- Graph vocabulary from LAB 02 and LAB 04 (directed edge, cycle, DAG, reachability).
-- Dynamic Programming vocabulary from LAB 03 through LAB 05 (state, base case, transition, processing
-  order).
-- Environment: Python 3.12, JupyterLab, NetworkX, and Matplotlib, already defined in `pyproject.toml`.
-  The heatmap also imports NumPy, which Matplotlib installs as its own dependency.
-- No dependency changes are required.
+- Python temelleri: functions, lists, dictionaries, sets, tuples.
+- LAB 07'den exact-hop dynamic programming: `(k, v)` state'i, base case, önceki katmandan transition'lar, katmana duyarlı predecessor'lar ve route reconstruction.
+- LAB 06'dan shortest path terimleri (weighted directed graph, edge relaxation, predecessor mapping, `math.inf` ile gösterilen ulaşılamayan vertex'ler).
+- LAB 02 ve LAB 04'ten graph terimleri (directed edge, cycle, DAG, reachability).
+- LAB 03–LAB 05'ten Dynamic Programming terimleri (state, base case, transition, processing order).
+- Ortam: `pyproject.toml` içinde zaten tanımlı Python 3.12, JupyterLab, NetworkX ve Matplotlib. Heatmap ayrıca Matplotlib'in kendi bağımlılığı olarak kurduğu NumPy'ı import eder.
+- Bağımlılık değişikliği gerekmez.
 
-LAB 08 does not use Dijkstra or Bellman-Ford, and it does not import any earlier notebook.
+LAB 08 Dijkstra veya Bellman-Ford kullanmaz; önceki notebook'ları import etmez.
 
-## 5. Synthetic Dataset Contract
+## 5. Sentetik Veri Kümesi Sözleşmesi
 
-### Vertex records
+### Vertex kayıtları
 
-| Node ID | Node Name |
+| Node ID | Node Adı |
 |---|---|
-| A | Originating Bank |
-| B | Correspondent Bank |
-| C | Regional Payment Hub |
-| D | Clearing Bank |
-| E | Settlement Provider |
-| F | Beneficiary Bank |
-| G | Unreachable Payment Provider |
+| A | Gönderen Banka |
+| B | Muhabir Banka |
+| C | Bölgesel Ödeme Merkezi |
+| D | Takas Bankası |
+| E | Mutabakat Sağlayıcısı |
+| F | Alıcı Banka |
+| G | Ulaşılamayan Ödeme Sağlayıcısı |
 
-### Directed edge records
+### Directed edge kayıtları
 
-The topology and the weights are those of LAB 07. The risk column is new.
+Topoloji ve ağırlıklar LAB 07'dekiyle aynıdır. Risk sütunu yenidir.
 
 | Source | Destination | Weight | Risk |
 |---|---|---:|---:|
@@ -160,77 +129,69 @@ The topology and the weights are those of LAB 07. The risk column is new.
 | E | F | 2 | 1 |
 | G | F | 1 | 1 |
 
-Raw data representations:
+Ham veri gösterimleri:
 
-- `nodes: list[dict]` with the required fields `node_id` and `node_name`.
-- `edges: list[dict]` with the required fields `source`, `destination`, `weight`, and `risk`.
+- Gerekli `node_id` ve `node_name` alanlarıyla `nodes: list[dict]`.
+- Gerekli `source`, `destination`, `weight` ve `risk` alanlarıyla `edges: list[dict]`.
 
-All records are synthetic. The dataset is defined inside the LAB 08 notebook.
+Tüm kayıtlar sentetiktir. Veri kümesi LAB 08 notebook'u içinde tanımlanır.
 
-### Expected main graph
+### Beklenen ana graph
 
-| Property | Value |
+| Özellik | Değer |
 |---|---|
-| Vertices | 7 |
-| Directed edges | 12 |
-| Total edge weight | 63 |
-| Total edge risk | 19 |
+| Vertex'ler | 7 |
+| Directed edge'ler | 12 |
+| Toplam edge ağırlığı | 63 |
+| Toplam edge riski | 19 |
 | Source | `A` |
 | Target | `F` |
-| Default maximum hop budget | `K = 3` |
-| Default maximum risk budget | `R = 4` |
-| Sensitivity maximum hop budget | `K = 5` |
-| Sensitivity maximum risk budget | `R = 10` |
-| Unreachable vertex from `A` | `G` |
+| Varsayılan maksimum hop bütçesi | `K = 3` |
+| Varsayılan maksimum risk bütçesi | `R = 4` |
+| Duyarlılık maksimum hop bütçesi | `K = 5` |
+| Duyarlılık maksimum risk bütçesi | `R = 10` |
+| `A`'dan ulaşılamayan vertex | `G` |
 
-The graph contains directed cycles, for example `C → D → C` (cost 15, risk 1) and `B → D → C → B` (cost
-11, risk 7). Cycles are allowed. `G` has an outgoing edge `G → F` but no incoming edge, so it is
-unreachable from `A` in every hop layer and every risk state.
+Graph directed cycle'lar içerir; örneğin `C → D → C` (maliyet 15, risk 1) ve `B → D → C → B` (maliyet 11, risk 7). Cycle'lara izin verilir. `G`'nin outgoing edge'i `G → F` vardır ancak incoming edge'i yoktur; dolayısıyla her hop katmanında ve risk state'inde `A`'dan ulaşılamaz.
 
-### Input validation contract
+### Girdi doğrulama sözleşmesi
 
-| Input | Rule |
+| Girdi | Kural |
 |---|---|
-| Node records | Must be a non-empty list of dictionaries with the fields `node_id` and `node_name` |
-| Node IDs | Non-blank strings, unique and case-sensitive; never silently normalized |
-| Node names | Non-blank strings |
-| Edge records | Must be a list (an empty list is valid) of dictionaries with the fields `source`, `destination`, `weight`, and `risk` |
-| Endpoints | Non-blank strings that reference existing nodes |
-| Weights and risks | Each satisfies `type(value) is int` and `value >= 0`; `bool`, `float`, negative, and non-numeric values are rejected; zero is valid |
-| Duplicate directed edges | Rejected (a repeated `(source, destination)` pair) |
-| Self-loops | Rejected |
-| Opposite-direction edges | Allowed |
-| Source and target | Must be strings that identify existing vertices; unknown identifiers are rejected |
-| Hop budget `K` and risk budget `R` | Each an integer `>= 0`; `bool` and other types are rejected |
-| Special cases | `K = 0`, `R = 0`, and source equals target are valid |
-| Unknown additional fields | May be ignored |
+| Node kayıtları | `node_id` ve `node_name` alanlarını içeren dictionary'lerden oluşan boş olmayan list olmalıdır |
+| Node ID'leri | Boş veya yalnızca boşluk içermeyen, benzersiz ve büyük/küçük harfe duyarlı string'ler; sessizce normalize edilmez |
+| Node adları | Boş veya yalnızca boşluk içermeyen string'ler |
+| Edge kayıtları | `source`, `destination`, `weight` ve `risk` alanlarını içeren dictionary'lerden oluşan list olmalıdır (boş list geçerlidir) |
+| Uç noktalar | Mevcut node'lara referans veren, boş veya yalnızca boşluk içermeyen string'ler |
+| Ağırlıklar ve riskler | Her biri `type(value) is int` ve `value >= 0` koşullarını sağlar; `bool`, `float`, negatif ve sayısal olmayan değerler reddedilir; sıfır geçerlidir |
+| Yinelenen directed edge'ler | Reddedilir (tekrarlanan `(source, destination)` çifti) |
+| Self-loop'lar | Reddedilir |
+| Ters yönlü edge'ler | İzin verilir |
+| Source ve target | Mevcut vertex'leri tanımlayan string'ler olmalıdır; bilinmeyen kimlikler reddedilir |
+| Hop bütçesi `K` ve risk bütçesi `R` | Her biri `>= 0` tamsayı; `bool` ve diğer türler reddedilir |
+| Özel durumlar | `K = 0`, `R = 0` ve source ile target'ın eşitliği geçerlidir |
+| Bilinmeyen ek alanlar | Yok sayılabilir |
 
-Invalid inputs raise `ValueError`, and original datasets remain unchanged.
+Geçersiz girdiler `ValueError` üretir; özgün veri kümeleri değişmeden kalır.
 
-### Independent ground truth (baseline dataset)
+### Bağımsız ground truth (baseline veri kümesi)
 
-The values below were derived by two separate calculations that agree on **all 462 dense states** of the
-baseline for `K = 5` and `R = 10`: an exhaustive walk enumeration that prunes only walks whose risk
-exceeds `R`, and a layered recurrence in a scratchpad script.
+Aşağıdaki değerler, `K = 5` ve `R = 10` için baseline'ın **462 dense state'inin tamamında** aynı sonucu veren iki ayrı hesaplamayla türetilmiştir: yalnızca riski `R`'yi aşan walk'ları budayan exhaustive walk enumeration ve bir çalışma betiğindeki katmanlı recurrence.
 
-**Reference problems for `A → F`.**
+**`A → F` için referans problemler.**
 
-| Problem | Cost | Hops | Risk | Route |
+| Problem | Maliyet | Hop | Risk | Rota |
 |---|---:|---:|---:|---|
-| Default, `K = 3`, `R = 4` | 17 | 3 | 4 | `A → C → D → F` |
-| Unconstrained | 10 | 5 | 10 | `A → C → B → D → E → F` |
-| Hop budget only, `K = 3` | 16 | 3 | 5 | `A → B → D → F` |
-| Risk budget only, `R = 4` | 14 | 4 | 4 | `A → C → D → E → F` |
+| Varsayılan, `K = 3`, `R = 4` | 17 | 3 | 4 | `A → C → D → F` |
+| Kısıtsız | 10 | 5 | 10 | `A → C → B → D → E → F` |
+| Yalnızca hop bütçesi, `K = 3` | 16 | 3 | 5 | `A → B → D → F` |
+| Yalnızca risk bütçesi, `R = 4` | 14 | 4 | 4 | `A → C → D → E → F` |
 
-A bounded enumeration is enough to verify the unconstrained and the risk-only optimum. Costs and risks
-are non-negative, so removing a cycle from a walk never increases its cost or its risk, and an optimal
-route can always be a simple route. Every simple route from `A` to `F` in this graph has at most five
-edges, because `A` can reach only six vertices (`G` is unreachable).
+Bounded enumeration, kısıtsız ve yalnızca risk kısıtlı optimumu doğrulamak için yeterlidir. Maliyetler ve riskler negatif olmadığından, bir walk'tan cycle çıkarmak maliyetini veya riskini artırmaz; optimal rota her zaman simple route olabilir. `A` yalnızca altı vertex'e ulaşabildiğinden (`G` ulaşılamaz), bu graph'ta `A`'dan `F`'ye her simple route en fazla beş edge içerir.
 
-**Selected solutions for budget pairs.** The best target state is selected across the hop layers 0
-through `K` and the risk values 0 through `R`.
+**Bütçe çiftleri için seçilen çözümler.** En iyi hedef state, 0'dan `K`'ye hop katmanları ve 0'dan `R`'ye risk değerleri arasından seçilir.
 
-| K | R | Cost | Hops | Risk | Route |
+| K | R | Maliyet | Hop | Risk | Rota |
 |---:|---:|---:|---:|---:|---|
 | 0 | 10 | inf | None | None | `[]` |
 | 1 | 10 | inf | None | None | `[]` |
@@ -246,29 +207,24 @@ through `K` and the risk values 0 through `R`.
 | 5 | 4 | 14 | 4 | 4 | `A → C → D → E → F` |
 | 5 | 10 | 10 | 5 | 10 | `A → C → B → D → E → F` |
 
-- The cost never increases when `K` or `R` grows, because a larger budget only adds options.
-- For `K = 3` the budget pair `(3, 4)` costs 17, which is 7 more than the unconstrained optimum. The
-  pair `(5, 10)` is the first one that reaches it: `(5, 9)` still costs 13.
-- **`K = 4`, `R = 10` has two optimal routes of cost 13 and 4 hops:** `A → B → D → E → F` with risk 5 and
-  `A → C → B → D → F` with risk 10. The final tie-breaking order (cost, then hops, then risk) selects
-  the route with **risk 5**.
+- Daha büyük bütçe yalnızca seçenek eklediğinden, `K` veya `R` büyüdüğünde maliyet artmaz.
+- `K = 3` için `(3, 4)` bütçe çiftinin maliyeti 17'dir; kısıtsız optimumdan 7 fazladır. Ona ilk ulaşan çift `(5, 10)`'dur: `(5, 9)` hâlâ 13 maliyete sahiptir.
+- **`K = 4`, `R = 10` için maliyeti 13 ve hop sayısı 4 olan iki optimal rota vardır:** riski 5 olan `A → B → D → E → F` ve riski 10 olan `A → C → B → D → F`. Nihai tie-breaking sırası (maliyet, sonra hop, sonra risk), **riski 5** olan rotayı seçer.
 
-**Dense state space for `K = 5`, `R = 10`.** The table has `6 × 11 × 7 = 462` dense states.
+**`K = 5`, `R = 10` için dense state space.** Tablo `6 × 11 × 7 = 462` dense state içerir.
 
-| Measure | Value |
+| Ölçü | Değer |
 |---|---:|
-| Dense states | 462 |
-| Reachable states | 38 |
-| Unreachable states | 424 |
-| Reachable states per hop layer `k = 0..5` | `[1, 2, 5, 9, 11, 10]` |
+| Dense state'ler | 462 |
+| Ulaşılabilir state'ler | 38 |
+| Ulaşılamayan state'ler | 424 |
+| `k = 0..5` hop katmanı başına ulaşılabilir state'ler | `[1, 2, 5, 9, 11, 10]` |
 
-`G` is unreachable in every hop layer and every risk state.
+`G`, her hop katmanında ve her risk state'inde ulaşılamazdır.
 
-**Selected exact states.** `dp[k][r][v]` is the cost of the cheapest walk with exactly `k` edges and
-exactly risk `r` that ends at `v`. The notebook verifies all 462 states. The README lists only these
-ten.
+**Seçilen exact state'ler.** `dp[k][r][v]`, tam olarak `k` edge ve tam olarak `r` risk içeren, `v`'de biten en ucuz walk'un maliyetidir. Notebook 462 state'in tamamını doğrular. README yalnızca bu on state'i listeler.
 
-| State | Cost | Walk |
+| State | Maliyet | Walk |
 |---|---:|---|
 | `dp[0][0]["A"]` | 0 | `A` |
 | `dp[1][1]["B"]` | 8 | `A → B` |
@@ -281,66 +237,53 @@ ten.
 | `dp[4][10]["F"]` | 13 | `A → C → B → D → F` |
 | `dp[5][10]["F"]` | 10 | `A → C → B → D → E → F` |
 
-Original datasets and stored baseline states must remain unchanged by every operation.
+Özgün veri kümeleri ve saklanan baseline state'leri her işlemde değişmeden kalmalıdır.
 
-## 6. Graph Modeling Contract
+## 6. Graph Modelleme Sözleşmesi
 
-A simple weighted directed graph with non-negative integer weights and risks: no self-loops and no
-duplicate directed edges.
+Negatif olmayan tamsayı ağırlık ve risklere sahip simple weighted directed graph: self-loop ve yinelenen directed edge yoktur.
 
-| Representation | Type | Purpose |
+| Gösterim | Tür | Amaç |
 |---|---|---|
-| Canonical edge list | `list[tuple[str, str, int, int]]` | Layer transitions; each tuple is `(source, destination, weight, risk)` |
-| Vertex list | `list[str]` | Every vertex in sorted order, including isolated vertices and sinks |
+| Canonical edge list | `list[tuple[str, str, int, int]]` | Katman transition'ları; her tuple `(source, destination, weight, risk)` biçimindedir |
+| Vertex list | `list[str]` | İzole vertex'ler ve sink'ler dahil her vertex sıralı olarak |
 
-Requirements:
+Gereksinimler:
 
-- Vertices are sorted lexicographically, and canonical edges are sorted by source, then destination.
-- The vertex list includes **every** vertex, so isolated vertices and vertices without outgoing edges
-  receive a state in every layer and every risk row.
-- Directed edge semantics are preserved.
-- The original node and edge records are not mutated.
-- Graph construction stays compact. It validates the records once and builds the two structures. The
-  complete structural validation infrastructure of the earlier labs is not reproduced.
+- Vertex'ler leksikografik, canonical edge'ler önce source sonra destination'a göre sıralanır.
+- Vertex list **her** vertex'i içerir; böylece izole vertex'ler ve outgoing edge'i olmayan vertex'ler her katmanda ve risk satırında state alır.
+- Directed edge anlamı korunur.
+- Özgün node ve edge kayıtları değiştirilmez.
+- Graph oluşturma kısa ve yalın tutulur. Kayıtları bir kez doğrular ve iki yapıyı oluşturur. Önceki laboratuvarların tüm yapısal doğrulama altyapısı yeniden üretilmez.
 
-**Why an edge list suits the dense dynamic program.** Every transition scans all edges for one
-`(k, r)` pair and writes one state row, so a flat, ordered edge list makes the processing order explicit
-and reproducible. No adjacency mapping is needed.
+**Edge list neden dense dynamic program'a uygundur?** Her transition bir `(k, r)` çifti için tüm edge'leri tarar ve bir state satırı yazar; düz, sıralı edge list işleme sırasını açık ve tekrarlanabilir kılar. Adjacency mapping gerekmez.
 
-## 7. Algorithm Selection
+## 7. Algoritma Seçimi
 
-### Why one distance per state is not enough
+### State başına tek distance neden yeterli değildir?
 
-Two partial routes reach the clearing bank `D` in two hops:
+İki kısmi rota takas bankası `D`'ye iki hop'ta ulaşır:
 
-| Route to `D` | Cost | Hops used | Risk consumed |
+| `D`'ye giden rota | Maliyet | Kullanılan hop | Tüketilen risk |
 |---|---:|---:|---:|
 | `A → B → D` | 10 | 2 | 4 |
 | `A → C → D` | 11 | 2 | 3 |
 
-Let `K = 3` and `R = 4`. The edge `D → F` costs 6, uses one hop, and consumes risk 1.
+`K = 3` ve `R = 4` olsun. `D → F` edge'inin maliyeti 6'dır, bir hop kullanır ve 1 risk tüketir.
 
-- The **cheaper** route (cost 10) has consumed the whole risk budget, so it cannot continue through
-  `D → F`: its risk would become 5.
-- The **more expensive** route (cost 11) has risk left. It continues through `D → F` and reaches the
-  beneficiary with `A → C → D → F`, cost 17, 3 hops, risk 4.
+- **Daha ucuz** rota (maliyet 10) risk bütçesinin tamamını tüketmiştir; bu yüzden `D → F` üzerinden devam edemez: riski 5 olurdu.
+- **Daha pahalı** rotanın (maliyet 11) kullanılabilir riski kalmıştır. `D → F` üzerinden devam ederek `A → C → D → F` ile alıcıya ulaşır: maliyet 17, 3 hop, risk 4.
 
-A table `dp[k][v]` keeps one value per hop layer and vertex. For `(2, D)` it keeps the cost 10 and
-**discards** the cost 11, which is exactly the state that can still reach `F` within the budgets. The
-hops used and the risk consumed are both part of what a partial route can still do, so **the state must
-contain both**.
+`dp[k][v]` tablosu hop katmanı ve vertex başına tek değer tutar. `(2, D)` için 10 maliyetini tutar ve 11 maliyetini **eler**; oysa bütçeler içinde `F`'ye hâlâ ulaşabilen state tam olarak budur. Kullanılan hop ve tüketilen risk, kısmi rotanın hâlâ yapabileceklerini birlikte belirler; dolayısıyla **state her ikisini de içermelidir**.
 
-This does not mean that every constrained shortest path algorithm fails on this problem. The state with
-fewer dimensions is insufficient, while an algorithm over an **expanded state** can solve it. This lab
-expands the state to `(k, r, v)` and solves it with Dynamic Programming.
+Bu, her constrained shortest path algoritmasının bu problemde başarısız olduğu anlamına gelmez. Daha az boyutlu state yetersizken **genişletilmiş state** üzerinde bir algoritma çözüm üretebilir. Bu laboratuvar state'i `(k, r, v)` biçimine genişletir ve Dynamic Programming ile çözer.
 
-### Multi-dimensional Dynamic Programming contract
+### Multi-dimensional Dynamic Programming sözleşmesi
 
-`dp[k][r][v]` is the minimum cost of reaching vertex `v` from the source `s` using **exactly** `k` edges
-and consuming **exactly** `r` risk units.
+`dp[k][r][v]`, source `s`'den `v` vertex'ine **tam olarak** `k` edge kullanarak ve **tam olarak** `r` risk birimi tüketerek ulaşmanın minimum maliyetidir.
 
-- Base case: `dp[0][0][s] = 0`, and every other state is `math.inf`.
-- Transition, for `k = 1, ..., K` and `r = 0, ..., R`:
+- Base case: `dp[0][0][s] = 0`; diğer her state `math.inf` değerindedir.
+- `k = 1, ..., K` ve `r = 0, ..., R` için transition:
 
   ```text
   dp[k][r][v] = min over incoming edges (u, v) with risk(u, v) <= r
@@ -348,366 +291,280 @@ and consuming **exactly** `r` risk units.
                 of dp[k - 1][r - risk(u, v)][u] + weight(u, v)
   ```
 
-  If no such edge exists, `dp[k][r][v] = math.inf`.
+  Böyle bir edge yoksa `dp[k][r][v] = math.inf` olur.
 
-Requirements:
+Gereksinimler:
 
-- Allocate the hop layers `0` through `K` and the risk values `0` through `R` for **every** vertex:
-  `(K + 1)(R + 1)V` dense states.
-- Read transitions only from layer `k − 1`. Never relax within the same layer.
-- Do **not** carry forward a previous-layer cost or a lower-risk cost. The table is exact-hop and
-  exact-risk, not an at-most table.
-- Do **not** merge different risk states. A state with less consumed risk is not copied into a state with
-  more consumed risk.
-- Give every state row its own independent dictionary.
-- Use exact integer arithmetic. Only unreachable states hold `math.inf`.
-- Use **strict improvement**: an equal candidate does not replace the stored value.
-- Process the hop layers in increasing order, the risk values in increasing order, and the canonical edge
-  list in its order, so the **first** predecessor that reaches the best value is kept on equal costs.
-- Retain the complete table.
-- Do not cap `K` at `V − 1`.
+- **Her** vertex için `0`–`K` hop katmanlarını ve `0`–`R` risk değerlerini ayırın: `(K + 1)(R + 1)V` dense state.
+- Transition'ları yalnızca `k − 1` katmanından okuyun. Aynı katmanda relaxation yapmayın.
+- Önceki katmanın maliyetini veya daha düşük riskin maliyetini ileri **taşımayın**. Tablo exact-hop ve exact-risk'tir; at-most tablo değildir.
+- Farklı risk state'lerini **birleştirmeyin**. Daha az risk tüketen state, daha fazla risk tüketen state'e kopyalanmaz.
+- Her state satırına kendi bağımsız dictionary'sini verin.
+- Kesin tamsayı aritmetiği kullanın. Yalnızca ulaşılamayan state'ler `math.inf` tutar.
+- **Strict improvement** kullanın: eşit aday saklanan değerin yerini almaz.
+- Hop katmanlarını ve risk değerlerini artan sırayla, canonical edge list'i kendi sırasıyla işleyin; böylece eşit maliyetlerde en iyi değere ulaşan **ilk** predecessor korunur.
+- Tam tabloyu saklayın.
+- `K`'yi `V − 1` ile sınırlamayın.
 
-Zero-risk and zero-cost edges are valid. A transition into layer `k` always reads layer `k − 1`, so the
-hop dimension advances even when the risk does not. The layered state graph is **acyclic** even when the
-original graph has cycles, and an exact-state walk may repeat vertices.
+Zero-risk ve zero-cost edge'ler geçerlidir. `k` katmanına transition her zaman `k − 1` katmanını okur; böylece risk ilerlemese bile hop boyutu ilerler. Özgün graph cycle içerse bile katmanlı state graph **acyclic**'tir ve exact-state walk vertex tekrarlayabilir.
 
-### Predecessor state contract
+### Predecessor state sözleşmesi
 
-- Conceptual state: `predecessors[k][r][v]`. For each successful transition into `(k, r, v)`, store the
-  pair `(previous_vertex, previous_risk)`. The predecessor **state** is `(k − 1, previous_risk,
-  previous_vertex)`, because the preceding hop layer is implicitly `k − 1`.
-- Unreachable states and the base state `(0, 0, source)` have the predecessor `None`.
-- Reconstruction starts at the selected exact-hop and exact-risk target state and follows the stored
-  predecessor. It decreases the hop layer by **exactly one** per step, recovers the previous risk, and
-  stops at `(0, 0, source)`. The collected route is reversed once.
-- A predecessor mapping without the hop layer and the risk is not used, because one vertex can have a
-  different predecessor in every `(k, r)` state.
-- Defensive checks reject a malformed chain: a missing, non-pair, or unknown predecessor, a previous risk
-  outside the range of the state, a predecessor state that is unreachable, and a chain that does not end
-  at `(0, 0, source)` with base cost 0.
-- A vertex that appears in more than one layer is **not** an error, so repeated vertices must not be
-  rejected. There is no vertex-only visited set.
-- The reconstructed walk must have exactly the selected hop count and exactly the selected risk. The
-  defensive checks do not prove optimality. Cost, risk, and directed edge feasibility are verified
-  independently.
+- Kavramsal state: `predecessors[k][r][v]`. `(k, r, v)` içine her başarılı transition için `(previous_vertex, previous_risk)` çiftini saklayın. Önceki hop katmanı örtük olarak `k − 1` olduğundan predecessor **state** `(k − 1, previous_risk,
+  previous_vertex)` olur.
+- Ulaşılamayan state'lerin ve base state `(0, 0, source)`'un predecessor'ı `None`'dır.
+- Reconstruction, seçilen exact-hop ve exact-risk hedef state'inden başlar ve saklanan predecessor'ı izler. Her adımda hop katmanını **tam bir** azaltır, önceki riski elde eder ve `(0, 0, source)` state'inde durur. Toplanan rota bir kez ters çevrilir.
+- Bir vertex'in her `(k, r)` state'inde farklı predecessor'ı olabileceğinden, hop katmanı ve risk içermeyen predecessor mapping kullanılmaz.
+- Savunmacı denetimler bozuk zinciri reddeder: eksik, çift olmayan veya bilinmeyen predecessor; state'in aralığı dışındaki önceki risk; ulaşılamayan predecessor state'i; 0 base cost ile `(0, 0, source)` state'inde bitmeyen zincir.
+- Birden fazla katmanda görünen vertex hata **değildir**; bu yüzden tekrarlanan vertex'ler reddedilmemelidir. Yalnızca vertex'e dayalı visited set yoktur.
+- Yeniden kurulan walk tam olarak seçilen hop sayısına ve riske sahip olmalıdır. Savunmacı denetimler optimality'yi kanıtlamaz. Maliyet, risk ve directed edge uygunluğu bağımsız doğrulanır.
 
-### Final solution selection
+### Nihai çözüm seçimi
 
-The business constraints are **at most** `K` hops and **at most** `R` risk, so the answer combines all
-states of the target vertex with `0 <= k <= K` and `0 <= r <= R`:
+İş kısıtları **en fazla** `K` hop ve **en fazla** `R` risktir; dolayısıyla yanıt hedef vertex'in `0 <= k <= K` ve `0 <= r <= R` koşullarını sağlayan tüm state'lerini birleştirir:
 
-1. Select the state with the **lowest total cost**.
-2. Among equal costs, select the **fewest used hops**.
-3. Among equal costs and equal hops, select the **lowest consumed risk**.
-4. Within the selected state, the predecessor is the deterministic one stored by the table.
+1. **En düşük toplam maliyetli** state'i seçin.
+2. Eşit maliyetler arasında **en az kullanılan hop'u** seçin.
+3. Eşit maliyet ve hop'lar arasında **en düşük tüketilen riski** seçin.
+4. Seçilen state içinde predecessor, tablonun sakladığı deterministik predecessor'dır.
 
-The conceptual solution is `(cost, used_hops, consumed_risk, route)`.
+Kavramsal çözüm `(cost, used_hops, consumed_risk, route)` biçimindedir.
 
-| Case | Cost | Used hops | Consumed risk | Route |
+| Durum | Maliyet | Kullanılan hop | Tüketilen risk | Rota |
 |---|---|---|---|---|
-| Feasible target | Minimum over the allowed states | Smallest with that cost | Lowest with that cost and hops | The reconstructed route |
-| Infeasible target (`math.inf` in every allowed state) | `math.inf` | `None` | `None` | `[]` |
-| Source equals target | 0 | 0 | 0 | `[source]` |
+| Uygun hedef | İzin verilen state'lerin minimumu | O maliyette en küçük | O maliyet ve hop için en düşük | Yeniden kurulan rota |
+| Uygun çözümü olmayan hedef (izin verilen her state'te `math.inf`) | `math.inf` | `None` | `None` | `[]` |
+| Source target'a eşit | 0 | 0 | 0 | `[source]` |
 
-With non-negative costs and risks and this tie-breaking order, a selected optimal route does not need a
-cycle. Removing a cycle never increases the cost or the risk and strictly reduces the hop count, so the
-shorter walk stays within both budgets and ranks before the walk with the cycle. Exact-state walks may
-still repeat vertices.
+Negatif olmayan maliyet ve riskler ve bu tie-breaking sırası altında seçilen optimal rota cycle gerektirmez. Cycle çıkarmak maliyeti veya riski artırmaz ve hop sayısını kesin olarak azaltır; dolayısıyla daha kısa walk iki bütçe içinde kalır ve cycle içeren walk'tan önce sıralanır. Exact-state walk'lar yine de vertex tekrarlayabilir.
 
-### Edge case strategy
+### Edge case stratejisi
 
-Compact, parameterized deterministic fixtures will cover:
+Kısa, parametreli ve deterministik fixture'lar şunları kapsayacaktır:
 
-- A zero hop budget, and a zero risk budget with a feasible zero-risk route.
-- A single vertex, source equals target, an empty edge list, and an unreachable target.
-- Hop infeasibility and risk infeasibility.
-- A fixture that **detects same-layer relaxation**: on the chain `A → B → C` with `K = 1`, the state of
-  `C` must stay unreachable.
-- **Exact-risk state isolation:** a cost reached with less risk must not appear in a state with more
-  risk.
-- Zero-cost and zero-risk edges and cycles.
-- Repeated vertices in exact states.
-- Equal-cost transitions into the same state, equal-cost routes with different hop counts, and
-  equal-cost routes with equal hops and different risks.
-- Input ordering independence.
-- Invalid budgets and invalid risk values.
-- Input mutation protection.
+- Sıfır hop bütçesi ve uygun zero-risk rota içeren sıfır risk bütçesi.
+- Tek vertex, source ile target'ın eşitliği, boş edge list ve ulaşılamayan target.
+- Hop ve risk nedeniyle uygun çözüm bulunamaması.
+- **Aynı katmanda relaxation'ı algılayan** fixture: `K = 1` ile `A → B → C` zincirinde `C` state'i ulaşılamaz kalmalıdır.
+- **Exact-risk state izolasyonu:** daha az riskle ulaşılan maliyet, daha fazla riskli state'te görünmemelidir.
+- Zero-cost ve zero-risk edge'ler ve cycle'lar.
+- Exact state'lerde tekrarlanan vertex'ler.
+- Aynı state'e eşit maliyetli transition'lar; farklı hop sayılı eşit maliyetli rotalar; aynı hop sayılı, farklı riskli eşit maliyetli rotalar.
+- Girdi sırasından bağımsızlık.
+- Geçersiz bütçeler ve risk değerleri.
+- Girdilerin değiştirilmesine karşı koruma.
 
-Representative fixture data is reused. The complete LAB 07 test suite is not reproduced.
+Temsili fixture verileri yeniden kullanılır. LAB 07'nin tam test paketi yeniden üretilmez.
 
-### Independent reference validation strategy
+### Bağımsız referans doğrulama stratejisi
 
-A bounded exhaustive walk enumeration validates the dense table on small inputs.
+Bounded exhaustive walk enumeration, küçük girdilerde dense tabloyu doğrular.
 
-- Build a separate adjacency representation directly from the raw records. Do not call the custom graph
-  builder, reuse the canonical edge list, or call the dynamic programming implementation.
-- Track the current vertex, the hops used, the risk consumed, and the accumulated cost. Enumerate all
-  bounded **walks**, with repeated vertices allowed, and record the minimum cost of every exact-hop and
-  exact-risk state. Simple-path enumeration is not the exact-state oracle, because it would miss the
-  repeated-vertex states.
-- Pruning a walk whose consumed risk exceeds `R` is valid, because edge risks are non-negative and
-  extending the walk cannot lower its risk. Never prune a walk because another walk reaches the same
-  state more cheaply.
-- Compare the **complete** dense table, including the unreachable states, not only the target cost.
-- Verify each reconstructed route independently: it starts at the source, ends at the target, every
-  consecutive pair is an existing directed edge, the edge count equals the selected hops, the
-  independently summed cost and risk equal the selected values, and both budgets hold.
-- Verify the final target selection and the tie-breaking order against the independently enumerated
-  costs. Identical routes are **not** required when several optimal routes exist.
-- Reference functions must not call the dynamic programming implementation.
+- Doğrudan ham kayıtlardan ayrı adjacency gösterimi oluşturun. Özel graph builder'ı çağırmayın, canonical edge list'i yeniden kullanmayın veya dynamic programming uygulamasını çağırmayın.
+- Mevcut vertex'i, kullanılan hop'u, tüketilen riski ve birikimli maliyeti izleyin. Vertex tekrarına izin vererek tüm sınırlı **walk**'ları enumerate edin; her exact-hop ve exact-risk state'in minimum maliyetini kaydedin. Simple-path enumeration, tekrarlanan vertex state'lerini kaçıracağından exact-state oracle değildir.
+- Tüketilen riski `R`'yi aşan walk'u budamak geçerlidir; edge riskleri negatif değildir ve walk'u uzatmak riski düşüremez. Başka walk aynı state'e daha ucuza ulaşıyor diye walk'u budamayın.
+- Yalnızca hedef maliyeti değil, ulaşılamayan state'ler dahil **tam** dense tabloyu karşılaştırın.
+- Yeniden kurulan her rotayı bağımsız doğrulayın: source'ta başlar, target'ta biter; her ardışık çift mevcut directed edge'dir; edge sayısı seçilen hop sayısına eşittir; bağımsız toplanan maliyet ve risk seçilen değerlere eşittir; iki bütçe sağlanır.
+- Nihai hedef seçimini ve tie-breaking sırasını bağımsız enumerate edilmiş maliyetlerle doğrulayın. Birden fazla optimal rota varsa aynı rotalar **gerekmez**.
+- Referans fonksiyonları dynamic programming uygulamasını çağırmamalıdır.
 
-The enumeration is a small-input correctness oracle, not a production routing algorithm. It assumes
-structurally valid records and is not an input validator. Its work can grow exponentially with the hop
-budget. Both implementations read the same raw records, so any shared structural validation is not
-independently verified by the reference. The notebook states which components are shared.
+Enumeration küçük girdiler için correctness oracle'dır; üretim yönlendirme algoritması değildir. Yapısal olarak geçerli kayıtlar varsayar; girdi doğrulayıcı değildir. İş yükü hop bütçesiyle üstel büyüyebilir. İki uygulama aynı ham kayıtları okuduğundan ortak yapısal doğrulama, referans tarafından bağımsız doğrulanmış olmaz. Notebook hangi bileşenlerin ortak olduğunu belirtir.
 
-### Complexity contract
+### Karmaşıklık sözleşmesi
 
-Notation: `V` is the number of vertices, `E` the number of directed edges, `K` the maximum hop budget,
-`R` the maximum risk budget, `L` the number of edges of a reconstructed walk (`L ≤ K`), and `Δ` the
-maximum out-degree. The bounds assume expected constant-time hashing, constant-cost identifier
-comparison, and constant-cost integer arithmetic.
+Gösterim: `V` vertex sayısı, `E` directed edge sayısı, `K` maksimum hop bütçesi, `R` maksimum risk bütçesi, `L` yeniden kurulan walk'un edge sayısı (`L ≤ K`), `Δ` maksimum out-degree'dir. Sınırlar beklenen sabit zamanlı hashing, sabit maliyetli kimlik karşılaştırması ve sabit maliyetli tamsayı aritmetiği varsayar.
 
-| Component | Time | Space |
+| Bileşen | Zaman | Alan |
 |---|---|---|
-| Input validation and graph construction | Expected O(V + E) | O(V + E) |
-| Vertex sorting and canonical edge sorting | O(V log V + E log E) | — |
-| DP initialization | O((K + 1)(R + 1)V) | O((K + 1)(R + 1)V) |
-| State transitions | O(K(R + 1)E) | — |
-| Complete DP, including predecessors | O((K + 1)(R + 1)V + K(R + 1)E) | O((K + 1)(R + 1)V) |
-| Best target state selection | O((K + 1)(R + 1)) | O(1) |
-| Layer-aware path reconstruction | O(L + 1) | O(L + 1) output |
-| Independent route cost and risk verification (a vertex set and an edge lookup are built per call) | O(V + E + L) | O(V + E) |
-| Repeated selection for `P` budget pairs from one table of the largest budgets | O(Σ (Kᵢ + 1)(Rᵢ + 1)) | O(1) per selection |
-| Independent reference enumeration (not part of the routing code) | O(V + E + (K + 1)(R + 1)V) setup, at most Σ Δ^i walk prefixes for i = 0..K | Reference table plus a stack of at most KΔ + 1 entries |
+| Girdi doğrulama ve graph oluşturma | Beklenen O(V + E) | O(V + E) |
+| Vertex ve canonical edge sıralama | O(V log V + E log E) | — |
+| DP başlatma | O((K + 1)(R + 1)V) | O((K + 1)(R + 1)V) |
+| State transition'ları | O(K(R + 1)E) | — |
+| Predecessor'lar dahil tam DP | O((K + 1)(R + 1)V + K(R + 1)E) | O((K + 1)(R + 1)V) |
+| En iyi hedef state seçimi | O((K + 1)(R + 1)) | O(1) |
+| Katmana duyarlı path reconstruction | O(L + 1) | O(L + 1) çıktı |
+| Bağımsız rota maliyeti ve risk doğrulaması (her çağrıda vertex set ve edge lookup oluşturulur) | O(V + E + L) | O(V + E) |
+| En büyük bütçelerin tek tablosundan `P` bütçe çifti için tekrarlanan seçim | O(Σ (Kᵢ + 1)(Rᵢ + 1)) | Seçim başına O(1) |
+| Bağımsız reference enumeration (yönlendirme koduna dahil değil) | O(V + E + (K + 1)(R + 1)V) kurulum; i = 0..K için en fazla Σ Δ^i walk prefix'i | Referans tablo ve en fazla KΔ + 1 girdili stack |
 
-Notes:
+Notlar:
 
-- The table holds `K + 1` layers of `R + 1` rows of `V` states, and the predecessors have the same
-  shape. The storage is `O((K + 1)(R + 1)V)`, not `O(V)`.
-- Each of the `K` transition layers visits `R + 1` risk values and scans all `E` edges once per value, so
-  the transitions cost `O(K(R + 1)E)`.
-- **Do not simplify `R + 1` to `R`.** With `R = 0` there is still one risk row per layer, and only edges
-  with risk 0 can be used. `K = 0`: no transition runs, and the cost is the `O((R + 1)V)` initialization
-  plus constant selection work. `E = 0`: every transition layer scans no edge, so the cost is
-  `O((K + 1)(R + 1)V)`. A single vertex has `E = 0`.
-- A table computed for the largest budgets contains the table of every smaller pair, because a state
-  with risk `r` depends only on states with a smaller or equal risk. Smaller budgets therefore need no
-  new table, only a new selection. Repeating the selection for all pairs of a grid costs
-  `O((K + 1)²(R + 1)²)` with the simple scan of this lab.
-- **Pseudo-polynomial.** The bounds are polynomial in the **numeric values** of `K` and `R`. They are
-  not polynomial in the length of the encoding of `K` and `R`, which is only `O(log K + log R)` bits, so
-  the work can be exponential in the input length.
-- The state count `(K + 1)(R + 1)V` is a theoretical count. It is **not** a measured memory consumption
-  value, because the size of Python objects is not part of the model. No empirical performance or memory
-  benchmark is performed.
-- For a simple graph `E ≤ V(V − 1)`, so `O(E log E) = O(E log V)` for `V ≥ 2`.
-- The reference enumeration grows exponentially in `K` when `Δ > 1`, and risk pruning only reduces it.
-  For `Δ ≤ 1` it expands `O(K + 1)` prefixes, and for `Δ = 0` only the source. The number of expanded
-  prefixes is not the stack size.
-- The reference enumeration, the notebook assertions, and the chart are not part of the routing bounds.
+- Tablo `K + 1` katman, her katmanda `R + 1` satır, her satırda `V` state tutar; predecessor'lar aynı şekildedir. Depolama `O(V)` değil, `O((K + 1)(R + 1)V)` olur.
+- `K` transition katmanının her biri `R + 1` risk değerini ziyaret eder ve her değer için tüm `E` edge'leri bir kez tarar; dolayısıyla transition maliyeti `O(K(R + 1)E)` olur.
+- **`R + 1` ifadesini `R` olarak sadeleştirmeyin.** `R = 0` için her katmanda yine bir risk satırı vardır; yalnızca riski 0 olan edge'ler kullanılabilir. `K = 0`: transition çalışmaz; maliyet `O((R + 1)V)` başlatma ve sabit seçim işidir. `E = 0`: hiçbir transition katmanı edge taramaz; maliyet `O((K + 1)(R + 1)V)` olur. Tek vertex için `E = 0` olur.
+- En büyük bütçeler için hesaplanan tablo, daha küçük her çiftin tablosunu içerir; çünkü riski `r` olan state yalnızca daha küçük veya eşit riskli state'lere bağlıdır. Daha küçük bütçeler yeni tablo değil, yalnızca yeni seçim gerektirir. Grid'in tüm çiftleri için seçimi tekrarlamak bu laboratuvarın basit taramasıyla `O((K + 1)²(R + 1)²)` maliyetlidir.
+- **Pseudo-polynomial.** Sınırlar `K` ve `R`'nin **sayısal değerlerinde** polinomdur. `K` ve `R` için yalnızca `O(log K + log R)` bit olan kodlama uzunluklarında polinom değildir; dolayısıyla iş yükü girdi uzunluğunda üstel olabilir.
+- `(K + 1)(R + 1)V` state sayısı teoriktir. Python nesnelerinin boyutu modelde olmadığından ölçülmüş bellek tüketimi **değildir**. Ampirik performans veya bellek benchmark'ı yapılmaz.
+- Simple graph için `E ≤ V(V − 1)` olduğundan, `V ≥ 2` için `O(E log E) = O(E log V)` olur.
+- Reference enumeration, `Δ > 1` olduğunda `K` ile üstel büyür; risk pruning bunu yalnızca azaltır. `Δ ≤ 1` için `O(K + 1)` prefix, `Δ = 0` için yalnızca source genişletilir. Genişletilen prefix sayısı stack boyutu değildir.
+- Reference enumeration, notebook assertion'ları ve grafik yönlendirme sınırlarına dahil değildir.
 
-### State space growth
+### State space büyümesi
 
-For `K = 5` and `R = 10`, the baseline has `6 × 11 × 7 = 462` dense states, which is `R + 1 = 11` times
-the 42 states of the LAB 07 table for `K = 5`. Only 38 of the 462 states are reachable. A budget range
-multiplies the dense state count, so `d` risk-like budgets in addition to the hop budget give
-`(K + 1)(R₁ + 1)···(R_d + 1)V` states.
-This lab implements the dense table only. Two ideas stay conceptual:
+`K = 5` ve `R = 10` için baseline `6 × 11 × 7 = 462` dense state içerir; bu, LAB 07 tablosunun `K = 5` için 42 state'inin `R + 1 = 11` katıdır. 462 state'in yalnızca 38'i ulaşılabilirdir. Bütçe aralığı dense state sayısını çarpar; dolayısıyla hop bütçesine ek `d` risk benzeri bütçe, `(K + 1)(R₁ + 1)···(R_d + 1)V` state verir.
+Bu laboratuvar yalnızca dense tabloyu uygular. İki fikir kavramsal kalır:
 
-- **Sparse representation:** store only the reachable states, for example 38 instead of 462.
-- **Dominance pruning:** discard a state that another state at the same vertex matches or beats in cost,
-  hops, and risk. This fits an at-most formulation, but it would remove states from the exact
-  tables that the notebook verifies, and it is not implemented.
+- **Sparse representation:** yalnızca ulaşılabilir state'leri saklamak; örneğin 462 yerine 38.
+- **Dominance pruning:** aynı vertex'teki başka state'in maliyet, hop ve riskte eşit veya daha iyi olduğu state'i elemek. At-most formülasyonuna uygundur; ancak notebook'un doğruladığı exact tablolardan state'ler çıkarır ve uygulanmamıştır.
 
-## 8. Notebook Structure
+## 8. Notebook Yapısı
 
-| Section | Topic |
+| Bölüm | Konu |
 |---|---|
-| 00 | Learning Objectives & Business Problem |
-| 01 | Synthetic Payment Network Dataset |
-| 02 | Multi-Constraint Optimization & State Modeling |
+| 00 | Öğrenme Hedefleri ve İş Problemi |
+| 01 | Sentetik Ödeme Ağı Veri Kümesi |
+| 02 | Çok Kısıtlı Optimizasyon ve State Modelleme |
 | 03 | Multi-Dimensional Dynamic Programming |
 | 04 | Multi-Dimensional Path Reconstruction |
-| 05 | Hop and Risk Sensitivity Analysis |
-| 06 | Independent Correctness Validation |
-| 07 | Complexity & State Space Explosion |
-| 08 | Engineering Decision |
+| 05 | Hop ve Risk Duyarlılık Analizi |
+| 06 | Bağımsız Doğruluk Doğrulaması |
+| 07 | Karmaşıklık ve State Space Explosion |
+| 08 | Mühendislik Kararı |
 
-Notebook path: `labs/lab08/lab08_multi_constraint_payment_routing.ipynb`.
+Notebook yolu: `labs/lab08/lab08_multi_constraint_payment_routing.ipynb`.
 
-Target size: 30 cells in total, about 15 Markdown and 15 code cells, with **35 cells as the maximum**.
-The notebook contains three short student exercises and one static visualization of how the hop budget
-and the risk budget change the optimal cost. It must read as a completed classroom deliverable and must
-**not** contain development-stage language.
+Hedef boyut: toplam 30 hücre, yaklaşık 15 Markdown ve 15 kod hücresi; **maksimum 35 hücre**. Notebook üç kısa öğrenci alıştırması ve hop ile risk bütçelerinin optimal maliyeti nasıl değiştirdiğini gösteren bir statik görselleştirme içerir. Tamamlanmış bir sınıf materyali olarak okunmalı ve geliştirme aşaması ifadeleri **içermemelidir**.
 
-**Code budget (original planning targets, not measurements).** The actual budget history and the final
-line count are documented in "Final notebook and code budget" below.
+**Kod bütçesi (özgün planlama hedefleri; ölçüm değildir).** Gerçek bütçe geçmişi ve son satır sayısı aşağıdaki "Nihai notebook ve kod bütçesi" bölümünde belgelenmiştir.
 
-- 550–650 code lines in total, with a planning upper limit of 700 lines. Lines are physical source
-  lines, and comments and blank lines are counted.
-- Prefer code cells under 60 lines, and report any code cell above 80 lines.
-- Keep the central dynamic programming implementation compact, reuse the fixture helpers and the
-  validation logic, and do not duplicate validation infrastructure.
-- Readability takes priority over meeting a line limit. Compressed formatting is not an acceptable way
-  to reach the budget.
-- **Budget gate.** Before a stage modifies the notebook, its candidate code is prepared outside the
-  repository and its physical lines are counted. If the stage budget is exceeded, the stage stops before
-  modifying the repository and requests approval.
+- Toplam 550–650 kod satırı; planlanan üst sınır 700 satır. Satırlar fiziksel kaynak satırlarıdır; yorumlar ve boş satırlar sayılır.
+- Kod hücrelerini tercihen 60 satır altında tutun; 80 satır üzerindeki hücreleri bildirin.
+- Merkezi dynamic programming uygulamasını kısa tutun; fixture yardımcılarını ve doğrulama mantığını yeniden kullanın; doğrulama altyapısını çoğaltmayın.
+- Okunabilirlik, satır sınırını tutturmaktan önceliklidir. Bütçeye uymak için sıkıştırılmış biçimlendirme kabul edilmez.
+- **Bütçe kontrolü.** Bir aşama notebook'u değiştirmeden önce aday kod repository dışında hazırlanır ve fiziksel satırları sayılır. Aşama bütçesi aşılırsa repository değiştirilmeden durulur ve onay istenir.
 
-### Final notebook and code budget
+### Nihai notebook ve kod bütçesi
 
-The completed notebook has **30 cells**: 15 Markdown cells and 15 code cells, within the maximum of 35.
-It contains three Markdown-only student exercises (Sections 03, 04, and 05) and one static heatmap
-(Section 05).
+Tamamlanmış notebook **30 hücre** içerir: 15 Markdown ve 15 kod hücresi; 35 maksimumunun içindedir. Üç yalnızca Markdown öğrenci alıştırması (Bölüm 03, 04, 05) ve bir statik heatmap (Bölüm 05) içerir.
 
-**The original code target of 550–650 lines was not achieved.** The notebook has **765 physical code
-lines**, including comments and blank lines. Every stage that exceeded its allocation stopped before
-modifying the notebook, reported the required exception, and continued only after approval. The approved
-exceptions are listed below. They do not meet the original target. They document the actual budget.
+**Özgün 550–650 satırlık kod hedefine ulaşılamadı.** Notebook yorumlar ve boş satırlar dahil **765 fiziksel kod satırı** içerir. Payını aşan her aşama notebook'u değiştirmeden önce durdu, gereken istisnayı bildirdi ve yalnızca onaydan sonra devam etti. Onaylı istisnalar aşağıdadır. Özgün hedefi karşılamazlar; gerçek bütçeyi belgelerler.
 
-| Item | Original plan | Approved final |
+| Öğe | Özgün plan | Onaylı nihai değer |
 |---|---:|---:|
-| Code target | 550–650 | not achieved |
-| Planning upper limit | 700 | 750, then 765 |
-| Projected allocation | 645 | 765 |
-| Stage 02 allocation (dataset and state modeling) | 240 | 286 |
-| Stage 03 allocation (multi-dimensional DP) | 115 | 139 |
-| Stage 04 allocation (reconstruction and sensitivity) | 140 | 177 |
-| Stage 05 allocation (independent validation) | 110 | 125 |
-| Stage 06 allocation (final checkpoint) | 40 | 38 |
+| Kod hedefi | 550–650 | ulaşılamadı |
+| Planlanan üst sınır | 700 | 750, ardından 765 |
+| Öngörülen dağılım | 645 | 765 |
+| Aşama 02 payı (veri kümesi ve state modelleme) | 240 | 286 |
+| Aşama 03 payı (multi-dimensional DP) | 115 | 139 |
+| Aşama 04 payı (reconstruction ve duyarlılık) | 140 | 177 |
+| Aşama 05 payı (bağımsız doğrulama) | 110 | 125 |
+| Aşama 06 payı (son kontrol noktası) | 40 | 38 |
 
-The revised upper limits were 700 → 750 (Stage 03 approval) → 765 (Stage 05 approval). The actual physical
-code lines per code cell, in notebook order, are 34, 59, 25, 63, 105, 34, 50, 55, 77, 65, 35, 29, 75, 21,
-and 38. Only the fixture cell with 105 lines exceeds 80 lines (approved exception). The cells with 63,
-77, 65, and 75 lines exceed the preferred 60 lines.
+Revize üst sınırlar 700 → 750 (Aşama 03 onayı) → 765 (Aşama 05 onayı) oldu. Notebook sırasıyla kod hücresi başına gerçek fiziksel kod satırı sayıları 34, 59, 25, 63, 105, 34, 50, 55, 77, 65, 35, 29, 75, 21 ve 38'dir. Yalnızca 105 satırlık fixture hücresi 80 satırı aşar (onaylı istisna). 63, 77, 65 ve 75 satırlık hücreler tercih edilen 60 satırı aşar.
 
-### Running the notebook
+### Notebook'u çalıştırma
 
-Run the notebook from the repository root with the project environment installed
-(`uv sync`):
+Proje ortamı kuruluyken (`uv sync`) notebook'u repository kökünden çalıştırın:
 
 ```text
 uv run jupyter lab labs/lab08/lab08_multi_constraint_payment_routing.ipynb
 ```
 
-Run the cells from top to bottom ("Restart & Run All"); later cells reuse earlier variables. The
-committed notebook keeps its outputs cleared.
+Hücreleri yukarıdan aşağıya çalıştırın ("Restart & Run All"); sonraki hücreler önceki değişkenleri yeniden kullanır. Commit edilmiş notebook'un çıktıları temiz tutulur.
 
-## 9. Scope Constraints
+## 9. Kapsam Sınırları
 
-- ~30-minute guided implementation, led by the instructor, with a 40-minute planning upper limit
-  (target durations only; not verified).
-- Participants are not expected to write all code from scratch.
-- Small static synthetic dataset (7 nodes, 12 edges), plus tiny fixtures for edge cases.
-- Three short student exercises and one static visualization.
-- Basic assertion-based correctness validation and concise complexity analysis.
-- Independent execution from a clean kernel; no dependency on previous LABs.
-- No new dependencies, and no new architecture, design patterns, or class hierarchies.
-- Two constraints only: the hop budget and the risk budget, both hard constraints.
+- Eğitmen eşliğinde ~30 dakikalık uygulama; planlanan üst sınır 40 dakika (yalnızca hedef sürelerdir; doğrulanmamıştır).
+- Katılımcılardan tüm kodu sıfırdan yazmaları beklenmez.
+- Küçük statik sentetik veri kümesi (7 node, 12 edge) ve edge case'ler için küçük fixture'lar.
+- Üç kısa öğrenci alıştırması ve bir statik görselleştirme.
+- Temel assertion tabanlı doğruluk doğrulaması ve kısa karmaşıklık analizi.
+- Temiz kernel'den bağımsız çalışma; önceki LAB'lara bağımlılık yoktur.
+- Yeni bağımlılık, mimari, design pattern veya class hiyerarşisi yoktur.
+- Yalnızca iki kısıt: hop ve risk bütçesi; ikisi de hard constraint'tir.
 
-## 10. Out of Scope
+## 10. Kapsam Dışı
 
-- Real banking or customer data
-- Actual payment execution
-- Real credit or operational risk modeling
-- Negative cost or risk values
-- Reimplementation of Dijkstra's Algorithm or Bellman-Ford
-- More than two resource constraints
+- Gerçek bankacılık veya müşteri verileri
+- Gerçek ödeme gerçekleştirme
+- Gerçek kredi veya operasyonel risk modelleme
+- Negatif maliyet veya risk değerleri
+- Dijkstra's Algorithm veya Bellman-Ford'un yeniden uygulanması
+- İkiden fazla kaynak kısıtı
 - Weighted multi-objective optimization
-- Pareto-frontier algorithms
-- Dominance pruning implementation
-- Sparse DP implementation
-- Rolling array optimization
+- Pareto-frontier algoritmaları
+- Dominance pruning uygulaması
+- Sparse DP uygulaması
+- Rolling array optimizasyonu
 - Minimum-cost flow
-- Liquidity and capacity constraints
-- Dynamic routing updates
-- Production-scale benchmarking
-- API or database integration
-- New dependencies
+- Likidite ve kapasite kısıtları
+- Dinamik yönlendirme güncellemeleri
+- Üretim ölçeğinde benchmarking
+- API veya veritabanı entegrasyonu
+- Yeni bağımlılıklar
 
-## 11. Acceptance Criteria
+## 11. Kabul Kriterleri
 
-Finite integer costs and risks are compared exactly. Unreachable states use `math.inf` consistently. The
-criteria were evaluated against the completed notebook. The results are listed after the table.
+Sonlu tamsayı maliyet ve riskler kesin olarak karşılaştırılır. Ulaşılamayan state'ler tutarlı biçimde `math.inf` kullanır. Kriterler tamamlanmış notebook üzerinden değerlendirildi. Sonuçlar tablonun ardından listelenmiştir.
 
-| # | Criterion | Validation method |
+| # | Kriter | Doğrulama yöntemi |
 |---|---|---|
-| AC-1 | Invalid graph records, edge attributes, and routing budgets raise `ValueError` | Assert `ValueError` for non-list input, non-dictionary records, missing fields including `risk`, duplicate, blank, or non-string IDs and names, unknown endpoints, boolean, floating-point, negative, or non-numeric weights and risks, duplicate directed edges, self-loops, an empty node dataset, unknown source or target, and a negative, boolean, or non-integer `K` or `R` |
-| AC-2 | Structural graph ground truth matches the approved dataset | Assert 7 vertices, 12 directed edges, total weight 63, total risk 19, source `A`, target `F`, default `K = 3` and `R = 4`, sensitivity maxima `K = 5` and `R = 10`, and the unreachable vertex `G` |
-| AC-3 | The canonical graph representation is deterministic | Assert sorted vertices, edges sorted by source and destination as 4-tuples, all seven vertices and twelve edges present, and the same result for reordered records |
-| AC-4 | The dense DP base state and the layer independence are correct | Assert `dp[0][0][A] = 0` and `math.inf` for every other state, `K + 1` layers with `R + 1` risk rows, every vertex in every row, and no dictionary shared between rows |
-| AC-5 | Transitions read only the previous hop layer and the correct previous risk state | Assert the chain fixture (`C` unreachable for `A → B → C` with `K = 1`), the exact-risk isolation fixture, and the stored predecessors `(previous vertex, previous risk)` |
-| AC-6 | Baseline exact-state costs match the independent ground truth | Exact comparison of all 462 dense states for `K = 5`, `R = 10` (38 reachable, 424 unreachable, per layer `[1, 2, 5, 9, 11, 10]`), including the ten listed states |
-| AC-7 | The default solution and the selected budget-pair solutions match the expected results | Exact comparison of cost, hops, risk, and route for the default pair, the 13 pairs of Section 5, and the unconstrained, hop-only, and risk-only references |
-| AC-8 | Reconstructed walks satisfy directed edge feasibility, exact cost, exact risk, and both budgets | Assert start and end vertices, existing directed edges, edge count equal to the selected hops, an independently summed cost and risk equal to the table values, and hops at most `K` and risk at most `R` |
-| AC-9 | Infeasible, zero-budget, and source-equals-target behavior is correct | Assert `(math.inf, None, None, [])` for infeasible pairs and the unreachable target, a feasible route for `R = 0` with zero-risk edges, the zero hop budget, and `(0, 0, 0, [source])` |
-| AC-10 | Strict state improvement and the final cost-hop-risk tie-breaking are deterministic | Assert the first equal-cost predecessor is kept, risk 5 is selected for `K = 4`, `R = 10`, and the fewest-hop and lowest-risk choices on fixtures with equal-cost alternatives |
-| AC-11 | Zero-cost edges, zero-risk edges, cycles, and repeated-vertex states are handled correctly | Assert zero-cost and zero-risk edge and cycle fixtures and a repeated-vertex exact state against the enumeration, and a selected route without a repeated vertex |
-| AC-12 | Independent bounded walk enumeration validates every DP state and reconstructed route | Compare the complete dense table, including unreachable states, with the enumeration on the baseline and on the fixtures, and verify every reconstructed route and the final selection independently |
-| AC-13 | Original inputs and stored baseline states remain unchanged | Compare deep copies before and after every operation |
-| AC-14 | The notebook executes independently from a clean kernel | Clean-kernel execution with `jupyter nbconvert --execute`, without imports of earlier notebooks |
-| AC-15 | The notebook satisfies the approved instructional scope, cell budget, and documented code budget | Cell counts within the Section 8 targets, three exercises, one visualization, code lines within the budget of Section 8, and no Section 10 items present |
+| AC-1 | Geçersiz graph kayıtları, edge özellikleri ve yönlendirme bütçeleri `ValueError` üretir | List olmayan girdi, dictionary olmayan kayıt, `risk` dahil eksik alanlar, yinelenen/boş/string olmayan ID ve adlar, bilinmeyen uç noktalar, boolean/floating-point/negatif/sayısal olmayan ağırlık ve riskler, yinelenen directed edge'ler, self-loop'lar, boş node veri kümesi, bilinmeyen source veya target ve negatif/boolean/tamsayı olmayan `K` veya `R` için `ValueError` assertion'ı |
+| AC-2 | Yapısal graph ground truth'u onaylı veri kümesiyle eşleşir | 7 vertex, 12 directed edge, toplam ağırlık 63, toplam risk 19, source `A`, target `F`, varsayılan `K = 3` ve `R = 4`, duyarlılık maksimumları `K = 5` ve `R = 10` ve ulaşılamayan `G` vertex'i için assertion |
+| AC-3 | Canonical graph gösterimi deterministiktir | Sıralı vertex'ler, source ve destination'a göre sıralı 4-tuple edge'ler, yedi vertex ve on iki edge'in tamamı ve yeniden sıralanan kayıtlarda aynı sonuç için assertion |
+| AC-4 | Dense DP base state'i ve katman bağımsızlığı doğrudur | `dp[0][0][A] = 0`, diğer her state için `math.inf`, `R + 1` risk satırlı `K + 1` katman, her satırda her vertex ve satırlar arasında paylaşılmayan dictionary için assertion |
+| AC-5 | Transition'lar yalnızca önceki hop katmanını ve doğru önceki risk state'ini okur | Zincir fixture'ı (`K = 1` ile `A → B → C` için `C` ulaşılamaz), exact-risk isolation fixture'ı ve saklanan `(previous vertex, previous risk)` predecessor'ları için assertion |
+| AC-6 | Baseline exact-state maliyetleri bağımsız ground truth ile eşleşir | Listelenen on state dahil `K = 5`, `R = 10` için 462 dense state'in tamamının kesin karşılaştırılması (38 ulaşılabilir, 424 ulaşılamayan, katman başına `[1, 2, 5, 9, 11, 10]`) |
+| AC-7 | Varsayılan çözüm ve seçilen bütçe çifti çözümleri beklenen sonuçlarla eşleşir | Varsayılan çift, Bölüm 5'in 13 çifti ve kısıtsız/yalnızca hop/yalnızca risk referansları için maliyet, hop, risk ve rotanın kesin karşılaştırılması |
+| AC-8 | Yeniden kurulan walk'lar directed edge uygunluğunu, exact maliyeti, exact riski ve iki bütçeyi sağlar | Başlangıç ve bitiş vertex'leri, mevcut directed edge'ler, seçilen hop'a eşit edge sayısı, tablo değerlerine eşit bağımsız toplanmış maliyet ve risk, en fazla `K` hop ve en fazla `R` risk için assertion |
+| AC-9 | Uygun çözümü olmayan, sıfır bütçeli ve source ile target'ın eşit olduğu durumlarda davranış doğrudur | Uygun çözümü olmayan çiftler ve ulaşılamayan hedef için `(math.inf, None, None, [])`, zero-risk edge'lerle `R = 0` için uygun rota, sıfır hop bütçesi ve `(0, 0, 0, [source])` için assertion |
+| AC-10 | Strict state improvement ve nihai maliyet-hop-risk tie-breaking deterministiktir | İlk eşit maliyetli predecessor'ın korunması, `K = 4`, `R = 10` için risk 5'in seçilmesi ve eşit maliyetli alternatif fixture'larda en az hop/en düşük risk seçimleri için assertion |
+| AC-11 | Zero-cost edge'ler, zero-risk edge'ler, cycle'lar ve tekrarlanan vertex state'leri doğru işlenir | Zero-cost ve zero-risk edge/cycle fixture'ları ile tekrarlanan vertex içeren exact state'in enumeration ile eşleşmesi ve vertex tekrarlamayan seçilmiş rota için assertion |
+| AC-12 | Bağımsız bounded walk enumeration her DP state'ini ve yeniden kurulan rotayı doğrular | Baseline ve fixture'larda ulaşılamayan state'ler dahil tam dense tabloyu enumeration ile karşılaştırma; her yeniden kurulan rotayı ve nihai seçimi bağımsız doğrulama |
+| AC-13 | Özgün girdiler ve saklanan baseline state'leri değişmez | Her işlemden önceki ve sonraki deep copy'leri karşılaştırma |
+| AC-14 | Notebook temiz kernel'den bağımsız çalışır | Önceki notebook'lardan import olmadan `jupyter nbconvert --execute` ile temiz kernel'de çalıştırma |
+| AC-15 | Notebook onaylı öğretim kapsamına, hücre bütçesine ve belgelenmiş kod bütçesine uyar | Bölüm 8 hedefleri içinde hücre sayısı, üç alıştırma, bir görselleştirme, Bölüm 8 bütçesi içinde kod satırları ve Bölüm 10 öğelerinin bulunmaması |
 
-### Final validation results
+### Nihai doğrulama sonuçları
 
-Every criterion was evaluated against the completed notebook with Restart & Run All equivalents (a clean
-namespace and a clean kernel). The evidence names the notebook cell that provides it.
+Her kriter tamamlanmış notebook üzerinden Restart & Run All eşdeğerleriyle (temiz namespace ve temiz kernel) değerlendirildi. Kanıt, bunu sağlayan notebook hücresini belirtir.
 
-| # | Status | Evidence |
+| # | Durum | Kanıt |
 |---|---|---|
-| AC-1 | PASS | Cell 8: 26 invalid graph inputs and 12 invalid routing requests raised `ValueError` |
-| AC-2 | PASS | Cells 7 and 29: 7 vertices, 12 edges, total weight 63, total risk 19, source, target, budgets, and `G` |
-| AC-3 | PASS | Cells 7, 8, and 13: sorted vertices and edges, and identical tables for reordered records |
-| AC-4 | PASS | Cell 12: base state, 4 and 6 layers, `R + 1` rows, all vertices, and no shared dictionary |
-| AC-5 | PASS | Cells 12 and 13: the chain fixture, exact-risk isolation, and the four stored predecessors |
-| AC-6 | PASS | Cell 23: all 462 states equal the enumeration (38 reachable, 424 unreachable, per layer `[1, 2, 5, 9, 11, 10]`) |
-| AC-7 | PASS | Cells 17, 19, 23, and 29: the default pair, the 13 pairs, the hop-only pair `(3, 10)`, and all 66 pairs against the enumeration |
-| AC-8 | PASS | Cells 17, 19, and 23: endpoints, hop count, directed edges, and independently summed cost and risk |
-| AC-9 | PASS | Cells 13 and 17: infeasible pairs, the unreachable target, zero budgets, and `(0, 0, 0, [source])` |
-| AC-10 | PASS | Cells 13 and 17: the first equal-cost predecessor, risk 5 for `K = 4`, `R = 10`, and fewest hops before lowest risk |
-| AC-11 | PASS | Cells 13, 17, 23, and 29: zero-cost and zero-risk fixtures, the exact state `(4, 8, B)`, and selected routes without repeated vertices |
-| AC-12 | PASS | Cells 23 and 24: 15 enumeration runs, 961 exact states, route checks, and selections against the enumeration |
-| AC-13 | PASS | Cells 12, 17, 23, and 29: deep-copy snapshots of the records, the graph, and the stored tables |
-| AC-14 | PASS | `jupyter nbconvert --execute` from a clean kernel, directly and through `uv run --locked --no-sync`, with no earlier-notebook imports |
-| AC-15 | PASS with approved exceptions | 30 cells (15 Markdown, 15 code), three exercises, one heatmap, no Section 10 items. The code budget is 765 lines. The original 550–650 target was not achieved |
+| AC-1 | PASS | Hücre 8: 26 geçersiz graph girdisi ve 12 geçersiz yönlendirme isteği `ValueError` üretti |
+| AC-2 | PASS | Hücre 7 ve 29: 7 vertex, 12 edge, toplam ağırlık 63, toplam risk 19, source, target, bütçeler ve `G` |
+| AC-3 | PASS | Hücre 7, 8 ve 13: sıralı vertex ve edge'ler; yeniden sıralanan kayıtlarda aynı tablolar |
+| AC-4 | PASS | Hücre 12: base state, 4 ve 6 katman, `R + 1` satır, tüm vertex'ler ve paylaşılmayan dictionary |
+| AC-5 | PASS | Hücre 12 ve 13: zincir fixture'ı, exact-risk izolasyonu ve saklanan dört predecessor |
+| AC-6 | PASS | Hücre 23: 462 state'in tamamı enumeration'a eşit (38 ulaşılabilir, 424 ulaşılamayan, katman başına `[1, 2, 5, 9, 11, 10]`) |
+| AC-7 | PASS | Hücre 17, 19, 23 ve 29: varsayılan çift, 13 çift, yalnızca hop çifti `(3, 10)` ve 66 çiftin tamamının enumeration ile karşılaştırılması |
+| AC-8 | PASS | Hücre 17, 19 ve 23: uç noktalar, hop sayısı, directed edge'ler ve bağımsız toplanmış maliyet ve risk |
+| AC-9 | PASS | Hücre 13 ve 17: uygun çözümü olmayan çiftler, ulaşılamayan hedef, sıfır bütçeler ve `(0, 0, 0, [source])` |
+| AC-10 | PASS | Hücre 13 ve 17: ilk eşit maliyetli predecessor, `K = 4`, `R = 10` için risk 5 ve en düşük riskten önce en az hop |
+| AC-11 | PASS | Hücre 13, 17, 23 ve 29: zero-cost ve zero-risk fixture'lar, exact state `(4, 8, B)` ve vertex tekrarlamayan seçilmiş rotalar |
+| AC-12 | PASS | Hücre 23 ve 24: 15 enumeration çalışması, 961 exact state, rota denetimleri ve seçimlerin enumeration ile karşılaştırılması |
+| AC-13 | PASS | Hücre 12, 17, 23 ve 29: kayıtların, graph'ın ve saklanan tabloların deep-copy snapshot'ları |
+| AC-14 | PASS | Önceki notebook'lardan import olmadan, temiz kernel'den doğrudan ve `uv run --locked --no-sync` üzerinden `jupyter nbconvert --execute` |
+| AC-15 | Onaylı istisnalarla PASS | 30 hücre (15 Markdown, 15 kod), üç alıştırma, bir heatmap, Bölüm 10 öğeleri yok. Kod bütçesi 765 satır. Özgün 550–650 hedefine ulaşılamadı |
 
-AC-15 is documented separately: the code budget exceeds the original plan through approved stage
-exceptions, listed under "Final notebook and code budget" in Section 8. The Matplotlib rendering of the
-heatmap was inspected as a PNG. The rendering of the notebook in JupyterLab or in the exported HTML was
-**not** inspected.
+AC-15 ayrıca belgelenmiştir: kod bütçesi, Bölüm 8'de "Nihai notebook ve kod bütçesi" altında listelenen onaylı aşama istisnalarıyla özgün planı aşar. Heatmap'in Matplotlib görüntüsü PNG olarak incelendi. Notebook'un JupyterLab veya dışa aktarılan HTML görünümü **incelenmedi**.
 
-## 12. Development Roadmap
+## 12. Geliştirme Yol Haritası
 
-| Stage | Description | Status |
+| Aşama | Açıklama | Durum |
 |---|---|---|
-| Stage 01 | Business Problem & Scope | Completed |
-| Stage 02 | Synthetic Dataset & State Modeling | Completed |
-| Stage 03 | Multi-Dimensional Dynamic Programming | Completed |
-| Stage 04 | Path Reconstruction & Constraint Sensitivity | Completed |
-| Stage 05 | Independent Correctness & Complexity | Completed |
-| Stage 06 | Engineering Decision & Final Validation | Completed |
+| Aşama 01 | İş Problemi ve Kapsam | Tamamlandı |
+| Aşama 02 | Sentetik Veri Kümesi ve State Modelleme | Tamamlandı |
+| Aşama 03 | Multi-Dimensional Dynamic Programming | Tamamlandı |
+| Aşama 04 | Path Reconstruction ve Kısıt Duyarlılığı | Tamamlandı |
+| Aşama 05 | Bağımsız Doğruluk ve Karmaşıklık | Tamamlandı |
+| Aşama 06 | Mühendislik Kararı ve Nihai Doğrulama | Tamamlandı |
 
-Each stage requires approval before the next begins.
+Sonraki aşama başlamadan önce her aşama onay gerektirir.
 
-## 13. Expected Learning Outcomes
+## 13. Beklenen Öğrenme Çıktıları
 
-Participants will be able to:
+Katılımcılar:
 
-- Explain why a hop budget and a risk budget need an expanded state instead of one distance per vertex.
-- Write and trace the recurrence for `dp[k][r][v]`, including its base case, the previous risk state, and
-  strict improvement.
-- Explain why the table reads only the previous hop layer and does not carry costs forward or merge risk
-  states.
-- Reconstruct a route through `(previous vertex, previous risk)` predecessors and verify its edge count,
-  cost, and risk.
-- Select the best target state across hop layers and risk values with the order cost, hops, risk, and
-  represent an infeasible target with `math.inf`, `None`, `None`, and an empty route.
-- Explain how each constraint changes feasibility and optimality, using the four reference problems.
-- Explain why exact-state walks may repeat vertices and why the selected optimal route need not.
-- Verify a dense table with an independent bounded walk enumeration, including the unreachable states.
-- State the complexity of each phase, including the `O((K + 1)(R + 1)V)` storage, and explain why it is
-  pseudo-polynomial.
-- Describe how the state space grows with every added resource dimension, and name sparse
-  representation and dominance pruning as ideas beyond this lab.
-- Treat the results as synthetic educational values, not real transfer fees or real risk measurements.
+- Hop ve risk bütçelerinin vertex başına tek distance yerine neden genişletilmiş state gerektirdiğini açıklayabilir.
+- Base case, önceki risk state'i ve strict improvement dahil `dp[k][r][v]` recurrence bağıntısını yazıp izleyebilir.
+- Tablonun neden yalnızca önceki hop katmanını okuduğunu, maliyetleri ileri taşımadığını ve risk state'lerini birleştirmediğini açıklayabilir.
+- `(previous vertex, previous risk)` predecessor'ları üzerinden rota kurup edge sayısını, maliyetini ve riskini doğrulayabilir.
+- Maliyet, hop, risk sırasıyla hop katmanları ve risk değerleri arasından en iyi hedef state'i seçebilir; uygun çözümü olmayan hedefi `math.inf`, `None`, `None` ve boş rota ile gösterebilir.
+- Dört referans problemi kullanarak her kısıtın feasibility ve optimality'yi nasıl değiştirdiğini açıklayabilir.
+- Exact-state walk'larda vertex tekrarı olabilirken seçilen optimal rotada neden gerekmediğini açıklayabilir.
+- Ulaşılamayan state'ler dahil dense tabloyu bağımsız bounded walk enumeration ile doğrulayabilir.
+- `O((K + 1)(R + 1)V)` depolaması dahil her aşamanın karmaşıklığını belirtip neden pseudo-polynomial olduğunu açıklayabilir.
+- Eklenen her kaynak boyutuyla state space'in nasıl büyüdüğünü açıklayabilir; sparse representation ve dominance pruning'i bu laboratuvarın ötesindeki fikirler olarak adlandırabilir.
+- Sonuçları gerçek transfer ücreti veya risk ölçümü olarak değil, sentetik eğitim değerleri olarak ele alabilir.
+
