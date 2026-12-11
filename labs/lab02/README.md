@@ -1,223 +1,214 @@
-# LAB 02 — Suspicious Account Network Analysis
+# LAB 02 — Şüpheli Hesap Ağı Analizi
 
-## 1. Overview
+## 1. Genel Bakış
 
-| Item | Value |
+| Öğe | Değer |
 |---|---|
 | Lab | 02 |
-| Title | Suspicious Account Network Analysis |
-| Session | Day 01 — Session 02 |
-| Topic | Graph Traversal Algorithms |
-| Language | Python 3.12 |
-| Format | Jupyter Notebook, instructor-led |
+| Başlık | Şüpheli Hesap Ağı Analizi |
+| Oturum | Gün 01 — Oturum 02 |
+| Konu | Graph Traversal Algoritmaları |
+| Dil | Python 3.12 |
+| Biçim | Jupyter Notebook, eğitmen eşliğinde |
 | Notebook | `labs/lab02/lab02_graph_traversal.ipynb` |
-| Target Hands-on Duration | ~30 minutes (inside a 90-minute session); not yet validated in a real classroom |
-| Data | Fully synthetic; no real customer data |
+| Hedef Uygulama Süresi | ~30 dakika (90 dakikalık oturum içinde); gerçek bir sınıfta henüz doğrulanmadı |
+| Veri | Tamamen sentetik; gerçek müşteri verisi yok |
 
-This lab introduces Breadth-First Search (BFS) and Depth-First Search (DFS) on a directed
-transaction graph. Participants trace the accounts connected to a flagged account and compare
-how the two traversal strategies behave.
+Bu lab, yönlü bir işlem graph'ı üzerinde Breadth-First Search (BFS) ve Depth-First Search (DFS) algoritmalarını tanıtır. Katılımcılar, işaretlenmiş bir hesaba bağlı hesapları takip eder ve iki traversal stratejisinin davranışlarını karşılaştırır.
 
-The lab is independent of LAB 01. It reuses LAB 01's modeling conventions but does not require
-running or importing the LAB 01 notebook.
+Lab, LAB 01'den bağımsızdır. LAB 01'in modelleme kurallarını yeniden kullanır ancak LAB 01 notebook'unun çalıştırılmasını veya içe aktarılmasını gerektirmez.
 
-## 2. Business Problem
+## 2. İş Problemi
 
-A bank's Anti-Money Laundering (AML) team has flagged account `ACC-001` as suspicious. The team
-must identify other accounts connected to it through transaction flows.
+Bir bankanın Anti-Money Laundering (AML) ekibi, `ACC-001` hesabını şüpheli olarak işaretlemiştir. Ekip, işlem akışları üzerinden bu hesaba bağlı diğer hesapları belirlemelidir.
 
-The lab answers the following questions:
+Lab şu soruları yanıtlar:
 
-- Which accounts received funds directly from the flagged account?
-- Which accounts are indirectly reachable?
-- Which accounts are reachable within two transaction hops?
-- What is the minimum hop count to each reachable account?
-- How can cyclic transactions be handled safely?
-- How do BFS and DFS differ in their exploration strategies?
+- Hangi hesaplar işaretlenmiş hesaptan doğrudan para aldı?
+- Hangi hesaplara dolaylı olarak ulaşılabilir?
+- Hangi hesaplara iki işlem hop'u içinde ulaşılabilir?
+- Ulaşılabilen her hesaba minimum hop sayısı nedir?
+- Döngüsel işlemler güvenli biçimde nasıl ele alınabilir?
+- BFS ve DFS'nin keşif stratejileri nasıl farklılaşır?
 
-**Interpretation caveat:** Graph connectivity alone is not evidence of fraud or money laundering.
-Traversal results are *investigation candidates* for analyst review, not findings.
+**Yorumlama uyarısı:** Graph bağlantılılığı tek başına dolandırıcılık veya kara para aklama kanıtı değildir. Traversal sonuçları, analist incelemesi için *araştırma adaylarıdır*; bulgu değildir.
 
-## 3. Learning Objectives
+## 3. Öğrenme Hedefleri
 
-After this lab, participants can:
+Bu lab sonrasında katılımcılar:
 
-- Implement Breadth-First Search (BFS) with a queue.
-- Implement iterative Depth-First Search (DFS) with a stack.
-- Manage a visited set explicitly to prevent repeated work.
-- Compute directed reachability from a starting vertex.
-- Handle cycles safely.
-- Compute minimum hop distance with BFS on an unweighted graph.
-- Apply a hop limit with depth-limited BFS.
-- State the time and space complexity of both traversals.
-- Choose between BFS and DFS for a given question.
+- Bir queue ile Breadth-First Search (BFS) uygulayabilir.
+- Bir stack ile iterative Depth-First Search (DFS) uygulayabilir.
+- Tekrarlanan işi önlemek için visited set'i açıkça yönetebilir.
+- Bir başlangıç vertex'inden yönlü erişilebilirliği hesaplayabilir.
+- Cycle'ları güvenli biçimde ele alabilir.
+- Ağırlıksız bir graph üzerinde BFS ile minimum hop mesafesini hesaplayabilir.
+- Depth-limited BFS ile hop sınırı uygulayabilir.
+- Her iki traversal'ın zaman ve alan karmaşıklığını belirtebilir.
+- Verilen bir soru için BFS ve DFS arasında seçim yapabilir.
 
-Key principles:
+Temel ilkeler:
 
-- BFS explores level by level, so on an unweighted graph it yields the **minimum hop distance**.
-- DFS follows one path as deep as possible before backtracking. It does **not** guarantee
-  minimum hop distance.
+- BFS seviye seviye keşfeder; bu nedenle ağırlıksız bir graph üzerinde **minimum hop mesafesini** verir.
+- DFS, backtracking yapmadan önce bir yolu mümkün olduğunca derin takip eder. Minimum hop mesafesini garanti **etmez**.
 
-## 4. Prerequisites
+## 4. Ön Koşullar
 
-- Python basics: functions, lists, dictionaries, sets.
-- Basic graph vocabulary (vertex, directed edge, adjacency list), as covered in LAB 01.
-- Environment: Python 3.12, JupyterLab, NetworkX, Matplotlib (already in `pyproject.toml`).
-- No dependency changes are required.
+- Python temelleri: fonksiyonlar, listeler, sözlükler, kümeler.
+- LAB 01'de ele alınan temel graph terimleri (vertex, directed edge, adjacency list).
+- Ortam: Python 3.12, JupyterLab, NetworkX, Matplotlib (zaten `pyproject.toml` içinde).
+- Bağımlılık değişikliği gerekmez.
 
-## 5. Graph Modeling Contract
+## 5. Graph Modelleme Sözleşmesi
 
-| Rule | Decision |
+| Kural | Karar |
 |---|---|
-| Vertices | Bank accounts, each with a unique identifier |
-| Edges | Directed; source-to-destination transfer direction |
-| Repeated transactions | Repeated transfers between the same ordered pair produce one edge |
-| Amounts | May be kept as metadata; never affect traversal order or hop distance |
-| Cycles | Allowed |
-| Reciprocal edges | Allowed (`A → B` and `B → A` are distinct edges) |
-| Self-loops | Excluded |
-| Isolated / disconnected vertices | Must be supported |
-| Traversal | Follows outgoing edges only |
-| Start vertex | Hop distance 0 |
-| Data | Synthetic only; not linked to real customers |
+| Vertices | Her biri benzersiz bir tanımlayıcıya sahip banka hesapları |
+| Edges | Yönlü; kaynaktan hedefe transfer yönü |
+| Tekrarlanan işlemler | Aynı sıralı çift arasındaki tekrarlanan transferler tek bir edge oluşturur |
+| Tutarlar | Metadata olarak tutulabilir; traversal sırasını veya hop mesafesini asla etkilemez |
+| Cycles | İzin verilir |
+| Karşılıklı edges | İzin verilir (`A → B` ve `B → A` farklı edge'lerdir) |
+| Self-loops | Kapsam dışı |
+| İzole / bağlantısız vertices | Desteklenmelidir |
+| Traversal | Yalnızca outgoing edge'leri takip eder |
+| Başlangıç vertex'i | Hop mesafesi 0 |
+| Veri | Yalnızca sentetik; gerçek müşterilerle bağlantılı değil |
 
-## 6. Technical Approach
+## 6. Teknik Yaklaşım
 
-| Decision | Choice |
+| Karar | Seçim |
 |---|---|
 | Python | 3.12 |
-| Medium | Jupyter Notebook |
-| Representation | Dictionary-based adjacency list |
-| BFS | `collections.deque` as the queue |
-| DFS | Iterative, using a Python list as the stack |
-| Visited tracking | Explicit visited set |
-| Ordering | Deterministic (stable neighbor ordering) |
-| Visualization | NetworkX and Matplotlib |
-| Validation | Basic `assert` statements |
-| Execution | Runs independently from a clean kernel |
-| Dependencies | None added |
+| Ortam | Jupyter Notebook |
+| Gösterim | Sözlük tabanlı adjacency list |
+| BFS | Queue olarak `collections.deque` |
+| DFS | Iterative; stack olarak Python listesi kullanır |
+| Ziyaret takibi | Açıkça tutulan visited set |
+| Sıralama | Deterministic (kararlı komşu sıralaması) |
+| Görselleştirme | NetworkX ve Matplotlib |
+| Doğrulama | Temel `assert` ifadeleri |
+| Çalıştırma | Temiz bir kernel'den bağımsız olarak çalışır |
+| Bağımlılıklar | Eklenmedi |
 
-NetworkX is used only for visualization and optional reference validation. It does not replace
-the custom BFS and DFS implementations.
+NetworkX yalnızca görselleştirme ve isteğe bağlı referans doğrulaması için kullanılır. Özel BFS ve DFS uygulamalarının yerini almaz.
 
-## 7. Algorithm Selection
+## 7. Algoritma Seçimi
 
-| Question | Preferred algorithm | Reason |
+| Soru | Tercih edilen algoritma | Gerekçe |
 |---|---|---|
-| Minimum hops to each account | BFS | Level-order exploration gives minimum hops on an unweighted graph |
-| Accounts within *k* hops | Depth-limited BFS | Stops expanding at the hop limit |
-| Is an account reachable at all? | BFS or DFS | Both discover the same reachable set |
-| Explore one transaction chain deeply | DFS | Follows a path to its end before backtracking |
+| Her hesaba minimum hop sayısı | BFS | Seviye sıralı keşif, ağırlıksız bir graph üzerinde minimum hop sayısını verir |
+| *k* hop içindeki hesaplar | Depth-limited BFS | Hop sınırında genişletmeyi durdurur |
+| Bir hesaba herhangi bir şekilde ulaşılabilir mi? | BFS veya DFS | İkisi de aynı erişilebilir kümeyi keşfeder |
+| Bir işlem zincirini derinlemesine keşfetme | DFS | Backtracking yapmadan önce bir yolu sonuna kadar takip eder |
 
-Complexity on the adjacency list (V and E may refer to the reachable subgraph):
+Adjacency list üzerindeki karmaşıklık (V ve E, erişilebilir alt graph'ı ifade edebilir):
 
-| Algorithm | Time | Auxiliary space |
+| Algoritma | Zaman | Yardımcı alan |
 |---|---|---|
 | BFS | O(V + E) | O(V) |
-| Iterative DFS (visited-on-pop) | O(V + E) | O(V + E) worst case, because duplicate pending stack entries are possible |
+| Iterative DFS (visited-on-pop) | O(V + E) | En kötü durumda O(V + E); çünkü stack'te bekleyen yinelenen kayıtlar olabilir |
 | Depth-limited BFS | O(V_k + E_scan) | O(V_k) |
 
-These are theoretical statements; no timing or memory benchmark is part of this lab.
+Bunlar teorik ifadelerdir; bu lab kapsamında zaman veya bellek benchmark'ı yoktur.
 
-## 8. Notebook Structure
+## 8. Notebook Yapısı
 
-| Section | Topic |
+| Bölüm | Konu |
 |---|---|
-| 00 | Learning Objectives & Business Problem |
-| 01 | Synthetic Dataset |
-| 02 | Graph Modeling |
-| 03 | BFS Implementation |
-| 04 | DFS Implementation |
-| 05 | Hop-Based Account Analysis & Visualization |
-| 06 | Correctness & Cycle Handling |
-| 07 | Complexity & Algorithm Comparison |
-| 08 | Engineering Decision |
+| 00 | Öğrenme Hedefleri ve İş Problemi |
+| 01 | Sentetik Veri Kümesi |
+| 02 | Graph Modelleme |
+| 03 | BFS Uygulaması |
+| 04 | DFS Uygulaması |
+| 05 | Hop Tabanlı Hesap Analizi ve Görselleştirme |
+| 06 | Doğruluk ve Cycle Yönetimi |
+| 07 | Karmaşıklık ve Algoritma Karşılaştırması |
+| 08 | Mühendislik Kararı |
 
-Target size: 25–35 cells in total, about 15–20 of them executable code cells. The final notebook
-has 33 cells (16 Markdown, 17 code) and three short student exercises.
+Hedef boyut: toplam 25–35 hücre; bunların yaklaşık 15–20'si çalıştırılabilir kod hücresi. Son notebook 33 hücre (16 Markdown, 17 kod) ve üç kısa öğrenci alıştırması içerir.
 
-### Running the notebook
+### Notebook'u çalıştırma
 
-From the repository root, with the project environment installed (`uv sync`):
+Proje ortamı kurulmuşken (`uv sync`) depo kökünden:
 
 ```text
 uv run jupyter lab labs/lab02/lab02_graph_traversal.ipynb
 ```
 
-Run the cells from top to bottom ("Restart & Run All"); later cells reuse earlier variables.
-For a headless run:
+Hücreleri yukarıdan aşağıya çalıştırın ("Restart & Run All"); sonraki hücreler önceki değişkenleri yeniden kullanır.
+Arayüzsüz çalıştırma için:
 
 ```text
 uv run jupyter nbconvert --to notebook --execute labs/lab02/lab02_graph_traversal.ipynb --output-dir <directory outside the repository>
 ```
 
-The committed notebook keeps its outputs cleared.
+Commit edilmiş notebook'un çıktıları temizlenmiş olarak tutulur.
 
-## 9. Scope Constraints
+## 9. Kapsam Kısıtları
 
-- 30-minute guided implementation, led by the instructor.
-- Participants are not expected to write all code from scratch.
-- Small synthetic dataset, hand-readable (including at least one cycle and one disconnected
-  or isolated account).
-- Two or three short student exercises.
-- Basic correctness validation with assertions.
-- Concise complexity analysis, with no benchmarking.
-- No new architecture, design patterns, class hierarchies, or abstractions beyond plain
-  functions.
+- Eğitmen tarafından yönlendirilen 30 dakikalık uygulama.
+- Katılımcıların tüm kodu sıfırdan yazması beklenmez.
+- Elle okunabilecek küçük sentetik veri kümesi (en az bir cycle ve bir bağlantısız veya izole hesap dahil).
+- İki veya üç kısa öğrenci alıştırması.
+- Assertion'larla temel doğruluk doğrulaması.
+- Benchmark içermeyen kısa karmaşıklık analizi.
+- Basit fonksiyonların ötesinde yeni mimari, design pattern, sınıf hiyerarşisi veya soyutlama yok.
 
-## 10. Out of Scope
+## 10. Kapsam Dışı
 
-- Comprehensive performance benchmark infrastructure
+- Kapsamlı performans benchmark altyapısı
 - Memory profiling
-- Hypothesis evaluation framework
-- Large-scale synthetic data generators
-- Recursive DFS implementation
-- Dijkstra and Bellman-Ford
-- Weighted shortest path algorithms
+- Hipotez değerlendirme framework'ü
+- Büyük ölçekli sentetik veri üreticileri
+- Recursive DFS uygulaması
+- Dijkstra ve Bellman-Ford
+- Weighted shortest path algoritmaları
 - Strongly connected components
-- Production AML scoring systems
-- Machine learning models
-- Database integration
-- API development
-- New framework abstractions
-- Changes to Docker infrastructure
+- Production AML puanlama sistemleri
+- Machine learning modelleri
+- Veritabanı entegrasyonu
+- API geliştirme
+- Yeni framework soyutlamaları
+- Docker altyapısındaki değişiklikler
 
-## 11. Acceptance Criteria
+## 11. Kabul Kriterleri
 
-| # | Criterion | Verification |
+| # | Kriter | Doğrulama |
 |---|---|---|
-| AC-1 | BFS returns correct minimum hop distances | Assert against hand-computed distances on the synthetic graph |
-| AC-2 | DFS discovers all reachable vertices | Assert against the expected reachable set |
-| AC-3 | BFS and DFS return equivalent reachable vertex sets | Assert set equality |
-| AC-4 | Cyclic graphs terminate safely | Run on a graph with a cycle; the traversal completes with no repeated vertices |
-| AC-5 | Disconnected vertices are not reported as reachable | Assert the isolated and disconnected accounts are absent from results |
-| AC-6 | Depth-limited BFS respects the maximum hop count | Assert every returned distance ≤ limit; limit 0 returns only the start; limit 1 returns direct recipients; invalid `max_hops` raises `ValueError` |
-| AC-7 | Unknown starting accounts are handled explicitly | Documented behavior (raising `KeyError`) with an assertion |
-| AC-8 | Traversal behavior is deterministic | Repeated runs return identical visit order |
-| AC-9 | The notebook runs independently from a clean kernel | "Restart & Run All" succeeds without LAB 01 |
-| AC-10 | The implementation remains within the approved classroom scope | Cell counts within the Section 8 targets; no Section 10 items present |
+| AC-1 | BFS doğru minimum hop mesafelerini döndürür | Sentetik graph üzerinde elle hesaplanan mesafelere karşı assertion |
+| AC-2 | DFS erişilebilir tüm vertex'leri keşfeder | Beklenen erişilebilir kümeye karşı assertion |
+| AC-3 | BFS ve DFS eşdeğer erişilebilir vertex kümeleri döndürür | Küme eşitliği assertion'ı |
+| AC-4 | Cycle içeren graph'larda güvenli biçimde sonlanılır | Cycle içeren bir graph üzerinde çalıştırma; traversal tekrarlanan vertex olmadan tamamlanır |
+| AC-5 | Bağlantısız vertex'ler erişilebilir olarak raporlanmaz | İzole ve bağlantısız hesapların sonuçlarda bulunmadığına ilişkin assertion |
+| AC-6 | Depth-limited BFS maksimum hop sayısına uyar | Döndürülen her mesafe ≤ sınır; sınır 0 yalnızca başlangıcı döndürür; sınır 1 doğrudan alıcıları döndürür; geçersiz `max_hops`, `ValueError` üretir |
+| AC-7 | Bilinmeyen başlangıç hesapları açıkça ele alınır | Bir assertion ile belgelenmiş davranış (`KeyError` üretme) |
+| AC-8 | Traversal davranışı deterministic'tir | Tekrarlanan çalıştırmalar aynı ziyaret sırasını döndürür |
+| AC-9 | Notebook temiz bir kernel'den bağımsız olarak çalışır | "Restart & Run All", LAB 01 olmadan başarılı olur |
+| AC-10 | Uygulama onaylanan sınıf kapsamı içinde kalır | Hücre sayıları Bölüm 8 hedefleri içindedir; Bölüm 10 öğeleri yoktur |
 
-## 12. Development Roadmap
+## 12. Geliştirme Yol Haritası
 
-| Stage | Description | Status |
+| Aşama | Açıklama | Durum |
 |---|---|---|
-| Stage 01 | Business Problem & Scope | Completed |
-| Stage 02 | Synthetic Dataset & Graph Modeling | Completed |
-| Stage 03 | BFS & DFS Implementation | Completed |
-| Stage 04 | Hop-Based Analysis & Visualization | Completed |
-| Stage 05 | Correctness Testing & Complexity | Completed |
-| Stage 06 | Engineering Decision & Validation | Completed |
+| Aşama 01 | İş Problemi ve Kapsam | Tamamlandı |
+| Aşama 02 | Sentetik Veri Kümesi ve Graph Modelleme | Tamamlandı |
+| Aşama 03 | BFS ve DFS Uygulaması | Tamamlandı |
+| Aşama 04 | Hop Tabanlı Analiz ve Görselleştirme | Tamamlandı |
+| Aşama 05 | Doğruluk Testleri ve Karmaşıklık | Tamamlandı |
+| Aşama 06 | Mühendislik Kararı ve Doğrulama | Tamamlandı |
 
-Each stage requires approval before the next begins.
+Bir sonraki aşamaya geçmeden önce her aşamanın onaylanması gerekir.
 
-## 13. Expected Learning Outcomes
+## 13. Beklenen Öğrenme Çıktıları
 
-Participants will be able to:
+Katılımcılar:
 
-- Explain why BFS gives minimum hop distance on an unweighted graph and why DFS does not.
-- Implement and trace BFS with a queue and DFS with a stack.
-- Use a visited set to terminate safely on cyclic graphs.
-- Report direct, indirect, and within-*k*-hops accounts from a flagged account.
-- State the time and auxiliary space of BFS, iterative DFS (O(V + E) worst case), and depth-limited BFS.
-- Choose BFS, depth-limited BFS, or DFS for a given investigation question.
-- Treat traversal output as investigation candidates rather than proof of wrongdoing.
+- BFS'nin ağırlıksız bir graph üzerinde neden minimum hop mesafesini verdiğini ve DFS'nin neden vermediğini açıklayabilir.
+- Queue ile BFS ve stack ile DFS uygulayabilir ve adımlarını takip edebilir.
+- Cycle içeren graph'larda güvenli biçimde sonlanmak için visited set kullanabilir.
+- İşaretlenmiş bir hesaba göre doğrudan, dolaylı ve *k* hop içindeki hesapları raporlayabilir.
+- BFS, iterative DFS (en kötü durumda O(V + E)) ve depth-limited BFS'nin zaman ve yardımcı alan karmaşıklığını belirtebilir.
+- Verilen bir araştırma sorusu için BFS, depth-limited BFS veya DFS seçebilir.
+- Traversal çıktısını suistimal kanıtı olarak değil, araştırma adayları olarak değerlendirebilir.
+
