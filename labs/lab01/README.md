@@ -295,8 +295,8 @@ These are theoretical properties, not measured speedup claims. Construction, pre
 
 | Section | Topic | Status |
 |---|---|---|
-| 00 | Learning Objectives | Present; detailed content duplicated here pending notebook documentation extraction |
-| 01 | Business Problem Definition | Present; detailed content duplicated here pending notebook documentation extraction |
+| 00 | Learning Objectives | Replaced by a concise notebook overview; detailed objectives are in README Section 3 |
+| 01 | Business Problem Definition | Moved to README Section 2; requirements and workload are in Sections 11 and 7 |
 | 02 | Synthetic Transaction Dataset | Present |
 | 03 | Graph Modeling & Design Decisions | Present |
 | 04 | Adjacency List Implementation | Present |
