@@ -1,72 +1,72 @@
-# LAB 05 — Hierarchical Risk Aggregation
+# LAB 05 — Hiyerarşik Risk Toplulaştırma
 
-## 1. Overview
+## 1. Genel Bakış
 
-| Item | Value |
+| Öğe | Değer |
 |---|---|
 | Lab | 05 |
-| Title | Hierarchical Risk Aggregation |
-| Session | Day 02 — Session 05 |
-| Topic | Tree Dynamic Programming |
-| Language | Python 3.12 |
-| Format | Jupyter Notebook, instructor-led |
+| Başlık | Hiyerarşik Risk Toplulaştırma |
+| Oturum | Gün 02 — Oturum 05 |
+| Konu | Tree Dynamic Programming |
+| Dil | Python 3.12 |
+| Biçim | Jupyter Notebook, eğitmen eşliğinde |
 | Notebook | `labs/lab05/lab05_tree_dynamic_programming.ipynb` |
-| Target Hands-on Duration | ~30 minutes (inside a 90-minute session); not yet validated in a real classroom |
-| Data | Fully synthetic |
+| Hedef Uygulama Süresi | ~30 dakika (90 dakikalık bir oturum içinde); gerçek bir sınıfta henüz doğrulanmadı |
+| Veri | Tamamen sentetik |
 
-This lab aggregates credit-portfolio risk data over a hierarchical organization tree (bank, business
-units, regional offices, and branches). Participants validate a rooted tree, traverse it in
-post-order, and use Tree Dynamic Programming to compute an exact state for every organizational
-subtree.
+Bu lab, kredi portföyü risk verilerini hiyerarşik bir organizasyon ağacı (banka, iş
+birimleri, bölge müdürlükleri ve şubeler) üzerinde toplulaştırır. Katılımcılar bir rooted tree'yi
+doğrular, post-order sırasıyla dolaşır ve Tree Dynamic Programming kullanarak her organizasyon
+alt ağacı için kesin bir state hesaplar.
 
-The lab is independent of LAB 01 through LAB 04. It is a teaching exercise on hierarchical state
-aggregation, not a combinatorial optimization problem and not a regulatory risk calculation engine.
+Lab, LAB 01–LAB 04'ten bağımsızdır. Hiyerarşik state toplulaştırma üzerine bir eğitim
+alıştırmasıdır; kombinatoryal optimizasyon problemi veya düzenleyici risk hesaplama motoru değildir.
 
-## 2. Business Problem
+## 2. İş Problemi
 
-A bank holds credit portfolios at branch level. Branches belong to regional offices, regional
-offices to business units, and business units to the bank. Risk data attached to the leaf portfolios
-must be aggregated upward through this hierarchy.
+Bir banka, kredi portföylerini şube düzeyinde tutar. Şubeler bölge müdürlüklerine, bölge
+müdürlükleri iş birimlerine, iş birimleri ise bankaya bağlıdır. Yaprak portföylere bağlı risk
+verilerinin bu hiyerarşi boyunca yukarıya doğru toplulaştırılması gerekir.
 
-The lab answers the following questions:
+Lab şu soruları yanıtlar:
 
-- What is the total exposure of each organizational subtree?
-- What is the total expected loss of each subtree?
-- What is the exposure-weighted probability of default?
-- How many leaf portfolios contribute to each aggregate?
-- How does a change in leaf-level risk parameters affect ancestor states?
-- How can hierarchical aggregation avoid double counting?
+- Her organizasyon alt ağacının toplam exposure değeri nedir?
+- Her alt ağacın toplam expected loss değeri nedir?
+- Exposure ağırlıklı probability of default nedir?
+- Her toplama kaç yaprak portföy katkıda bulunur?
+- Yaprak düzeyindeki risk parametrelerinin değişmesi ata state'lerini nasıl etkiler?
+- Hiyerarşik toplulaştırmada double counting nasıl önlenir?
 
-This is a **hierarchical state aggregation** problem: each subtree summarizes its leaf portfolios
-in a small, exactly composable state.
+Bu bir **hiyerarşik state toplulaştırma** problemidir: her alt ağaç, yaprak portföylerini
+küçük ve kesin biçimde birleştirilebilir bir state ile özetler.
 
-## 3. Learning Objectives
+## 3. Öğrenme Hedefleri
 
-After this lab, participants can:
+Bu lab sonrasında katılımcılar:
 
-- Model a hierarchy as a rooted tree and validate its structure.
-- Distinguish local schema validation, global tree validity, and node-role risk field validation.
-- Implement iterative depth-first post-order traversal with an explicit stack.
-- Define a multi-component subtree state, a base case, and a transition for Tree DP.
-- Aggregate exposure, expected loss, and leaf count bottom-up without double counting.
-- Derive exposure-weighted PD and expected loss rate from exact integer states.
-- Explain why unweighted averaging of child PD values is incorrect.
-- Run a controlled risk sensitivity experiment on a copy of the dataset.
-- State the time and space complexity of each phase.
-- Make a workload-based engineering decision.
+- Bir hiyerarşiyi rooted tree olarak modelleyip yapısını doğrulayabilir.
+- Yerel şema doğrulaması, genel ağaç geçerliliği ve düğüm rolüne göre risk alanı doğrulamasını ayırt edebilir.
+- Açık bir stack ile iterative depth-first post-order traversal uygulayabilir.
+- Tree DP için çok bileşenli bir subtree state, base case ve transition tanımlayabilir.
+- Exposure, expected loss ve yaprak sayısını double counting olmadan bottom-up toplulaştırabilir.
+- Kesin integer state'lerden exposure ağırlıklı PD ve expected loss rate türetebilir.
+- Alt düğümlerin PD değerlerinin ağırlıksız ortalamasını almanın neden yanlış olduğunu açıklayabilir.
+- Veri kümesinin bir kopyası üzerinde kontrollü risk duyarlılık deneyi yapabilir.
+- Her aşamanın zaman ve alan karmaşıklığını belirtebilir.
+- İş yüküne dayalı mühendislik kararı verebilir.
 
-## 4. Prerequisites
+## 4. Ön Koşullar
 
-- Python basics: functions, lists, dictionaries, sets, tuples.
-- Graph vocabulary from LAB 02 (vertex, directed edge, adjacency list, DFS and stacks).
-- Dynamic Programming vocabulary from LAB 03 and LAB 04 (state, base case, transition,
-  processing order).
-- Environment: Python 3.12, JupyterLab, NetworkX, and Matplotlib, already defined in `pyproject.toml`.
-- No dependency changes are required.
+- Python temelleri: fonksiyonlar, listeler, sözlükler, kümeler, tuple'lar.
+- LAB 02'deki graph terminolojisi (vertex, directed edge, adjacency list, DFS ve stack).
+- LAB 03 ve LAB 04'teki Dynamic Programming terminolojisi (state, base case, transition,
+  işleme sırası).
+- Ortam: `pyproject.toml` içinde zaten tanımlı Python 3.12, JupyterLab, NetworkX ve Matplotlib.
+- Bağımlılık değişikliği gerekmez.
 
-## 5. Synthetic Dataset Contract
+## 5. Sentetik Veri Kümesi Sözleşmesi
 
-| Node ID | Node Name | Parent ID | EAD (TRY) | PD (bps) | LGD (bps) |
+| Düğüm Kimliği | Düğüm Adı | Üst Düğüm Kimliği | EAD (TRY) | PD (bps) | LGD (bps) |
 |---|---|---|---:|---:|---:|
 | BANK | Bank Headquarters | None | None | None | None |
 | RETAIL | Retail Banking | BANK | None | None | None |
@@ -77,50 +77,50 @@ After this lab, participants can:
 | BR-C | Branch C | REGION | 3000000 | 200 | 4000 |
 | BR-D | Branch D | REGION | 4000000 | 400 | 5000 |
 
-Node record fields: `node_id`, `node_name`, `parent_id`, `exposure_try`, `pd_bps`, `lgd_bps`.
-Representation: `list[dict]`. All data is synthetic; no real bank or customer data is used.
+Düğüm kaydı alanları: `node_id`, `node_name`, `parent_id`, `exposure_try`, `pd_bps`, `lgd_bps`.
+Gösterim: `list[dict]`. Tüm veriler sentetiktir; gerçek banka veya müşteri verisi kullanılmaz.
 
-Units: EAD (exposure at default) is in TRY. PD (probability of default) and LGD (loss given
-default) are in basis points, where 10000 bps = 100%.
+Birimler: EAD (exposure at default), TRY cinsindendir. PD (probability of default) ve LGD (loss given
+default), basis point cinsindendir; 10000 bps = 100%.
 
-### Structural input contract
+### Yapısal girdi sözleşmesi
 
-- The top-level input is a list, and each record is a dictionary containing all required fields.
-- Node identifiers are unique, non-empty, case-sensitive strings. Node names are non-empty strings.
-  Whitespace-only identifiers and names are rejected. Identifiers are never silently normalized.
-- `parent_id` is `None` or the identifier of an existing node. Self-parent relationships are
-  rejected. Forward parent references (a parent listed after its child) are accepted.
-- Boolean values are not accepted as integers.
-- Exposure is a non-negative integer when provided. PD and LGD are integers between 0 and 10000,
-  inclusive, when provided.
-- Internal nodes have `None` for all three risk input fields. Leaf nodes have valid values for all
-  three. Zero-exposure leaf portfolios are valid.
-- Invalid input raises `ValueError`. The original input data is never mutated.
+- Üst düzey girdi bir listedir; her kayıt, gerekli tüm alanları içeren bir sözlüktür.
+- Düğüm kimlikleri benzersiz, boş olmayan, büyük/küçük harfe duyarlı string'lerdir. Düğüm adları boş olmayan string'lerdir.
+  Yalnızca boşluk içeren kimlikler ve adlar reddedilir. Kimlikler sessizce normalize edilmez.
+- `parent_id`, `None` veya mevcut bir düğümün kimliğidir. Bir düğümün kendisini üst düğüm
+  göstermesi reddedilir. İleri üst düğüm referansları (üst düğümün alt düğümden sonra listelenmesi) kabul edilir.
+- Boolean değerler integer olarak kabul edilmez.
+- Exposure, verildiğinde negatif olmayan bir integer'dır. PD ve LGD, verildiğinde 0 ile 10000
+  arasında (sınırlar dahil) integer değerlerdir.
+- İç düğümlerin üç risk girdi alanı da `None` olur. Yaprak düğümler bu üç alanın tamamında geçerli
+  değerlere sahiptir. Sıfır exposure değerli yaprak portföyler geçerlidir.
+- Geçersiz girdi `ValueError` üretir. Özgün girdi verisi hiçbir zaman değiştirilmez.
 
-Node type is inferred from the actual child relationships, not from the presence of risk fields.
-Internal node risk values are derived states, not direct portfolio inputs.
+Düğüm tipi, risk alanlarının varlığından değil, gerçek alt düğüm ilişkilerinden çıkarılır.
+İç düğümlerin risk değerleri, doğrudan portföy girdileri değil, türetilmiş state'lerdir.
 
-Three responsibilities remain distinguishable:
+Üç sorumluluk birbirinden ayrı tutulur:
 
-| Responsibility | Examples |
+| Sorumluluk | Örnekler |
 |---|---|
-| Local schema validation | Record type, required fields, identifier and name rules, integer and range checks, valid parent reference |
-| Global tree validity | Exactly one root, no cycles, all nodes reachable from the root |
-| Node-role risk field validation | Internal nodes carry no risk inputs; leaf nodes carry all three |
+| Yerel şema doğrulaması | Kayıt tipi, zorunlu alanlar, kimlik ve ad kuralları, integer ve aralık kontrolleri, geçerli üst düğüm referansı |
+| Genel ağaç geçerliliği | Tam olarak bir kök, cycle olmaması, tüm düğümlere kökten erişilebilmesi |
+| Düğüm rolüne göre risk alanı doğrulaması | İç düğümler risk girdisi taşımaz; yaprak düğümler üçünü de taşır |
 
-Role validation depends on the parent-child relationships, so it follows the tree construction step.
+Rol doğrulaması üst-alt düğüm ilişkilerine bağlı olduğundan ağaç oluşturma adımından sonra yapılır.
 
-### Risk assumptions
+### Risk varsayımları
 
-- Leaf portfolios are mutually exclusive, with compatible exposure definitions and risk parameter
-  horizons.
-- Expected loss uses the simplified educational formula `EL = EAD × PD × LGD`, with PD and LGD
-  converted from basis points to ratios. It is an approximation, not an IFRS 9 or regulatory
-  calculation.
+- Yaprak portföyler birbirinden ayrıdır; exposure tanımları ve risk parametrelerinin zaman
+  ufukları uyumludur.
+- Expected loss için basitleştirilmiş eğitim formülü `EL = EAD × PD × LGD` kullanılır; PD ve LGD,
+  basis point'ten orana dönüştürülür. Bu bir yaklaşımdır; IFRS 9 veya düzenleyici
+  hesaplama değildir.
 
-### Independent ground truth (approved dataset)
+### Bağımsız ground truth (onaylı veri kümesi)
 
-| Node | Exposure (TRY) | Expected Loss (TRY) | Weighted PD (%) | Leaf Count |
+| Düğüm | Exposure (TRY) | Expected Loss (TRY) | Ağırlıklı PD (%) | Yaprak Sayısı |
 |---|---:|---:|---:|---:|
 | BR-A | 1000000 | 4000 | 1.00 | 1 |
 | BR-B | 2000000 | 30000 | 3.00 | 1 |
@@ -131,64 +131,64 @@ Role validation depends on the parent-child relationships, so it follows the tre
 | CORP | 7000000 | 104000 | 3.142857... | 2 |
 | BANK | 10000000 | 138000 | 2.90 | 4 |
 
-Exact integer state of the root (`BANK`):
+Kökün (`BANK`) kesin integer state'i:
 
-| Component | Value |
+| Bileşen | Değer |
 |---|---:|
 | `total_exposure` | 10000000 |
 | `weighted_pd_numerator` | 2900000000 |
 | `expected_loss_numerator` | 13800000000000 |
 | `leaf_count` | 4 |
 
-Expected bank-level loss rate: 1.38%. These values are synthetic calculation results, not measured
-regulatory risk metrics.
+Banka düzeyinde beklenen loss rate: 1.38%. Bu değerler, ölçülmüş düzenleyici risk metrikleri değil,
+sentetik hesaplama sonuçlarıdır.
 
-### Risk sensitivity experiment (Exercise 3)
+### Risk duyarlılık deneyi (Alıştırma 3)
 
-Students predict the outcome first (Exercise 3). The notebook then increases the `BR-D` PD from
-400 bps to 600 bps on a deep copy of the dataset, keeps exposure and LGD unchanged, rebuilds the
-tree, and recomputes all states with the same functions.
+Öğrenciler önce sonucu tahmin eder (Alıştırma 3). Ardından notebook, veri kümesinin deep copy'si üzerinde
+`BR-D` PD değerini 400 bps'ten 600 bps'e çıkarır; exposure ve LGD'yi değiştirmez, ağacı yeniden
+oluşturur ve aynı fonksiyonlarla tüm state'leri yeniden hesaplar.
 
-| Node | Expected Loss before (TRY) | Expected Loss after (TRY) |
+| Düğüm | Önceki Expected Loss (TRY) | Sonraki Expected Loss (TRY) |
 |---|---:|---:|
 | BR-D | 80000 | 120000 |
 | REGION | 104000 | 144000 |
 | CORP | 104000 | 144000 |
 | BANK | 138000 | 178000 |
 
-- The bank expected loss increases by 40000 TRY. Bank weighted PD becomes 3.70%, and the bank
-  expected loss rate becomes 1.78%.
-- The sensitivity `BANK` state is `(10000000, 3700000000, 17800000000000, 4)`.
-- Only the states of `BR-D`, `REGION`, `CORP`, and `BANK` change. The `RETAIL` subtree (`BR-A`,
-  `BR-B`, `RETAIL`) and `BR-C` are unchanged, and total exposure and leaf count are unchanged for
-  every node.
-- The original dataset, tree, node records, post-order, and baseline states remain unchanged.
+- Bankanın expected loss değeri 40000 TRY artar. Bankanın ağırlıklı PD değeri 3.70%, expected
+  loss rate değeri ise 1.78% olur.
+- Duyarlılık deneyindeki `BANK` state'i `(10000000, 3700000000, 17800000000000, 4)` olur.
+- Yalnızca `BR-D`, `REGION`, `CORP` ve `BANK` state'leri değişir. `RETAIL` alt ağacı (`BR-A`,
+  `BR-B`, `RETAIL`) ve `BR-C` değişmez; her düğüm için toplam exposure ve yaprak sayısı da
+  değişmez.
+- Özgün veri kümesi, ağaç, düğüm kayıtları, post-order ve başlangıç state'leri değişmeden kalır.
 
-This is sensitivity analysis by full recomputation, not an incremental update engine.
+Bu, tam yeniden hesaplamayla yapılan bir duyarlılık analizidir; incremental update motoru değildir.
 
-## 6. Graph Modeling Contract
+## 6. Graph Modelleme Sözleşmesi
 
-The hierarchy is a directed rooted tree with parent-to-child edges.
+Hiyerarşi, üst düğümden alt düğüme edge'ler içeren directed rooted tree'dir.
 
-- Primary representation: `dict[str, list[str]]` (parent identifier to its children). A second
-  mapping, `node_records`, holds an independent copy of each node record. The parent of a vertex is
-  available through the `parent_id` field of its record, so no separate parent mapping is returned.
-- Every vertex appears in the adjacency list, including leaves (with an empty child list).
-- Children are sorted lexicographically by node identifier; mapping keys are deterministic.
+- Ana gösterim: `dict[str, list[str]]` (üst düğüm kimliğinden alt düğümlerine eşleme). İkinci
+  eşleme olan `node_records`, her düğüm kaydının bağımsız kopyasını tutar. Bir vertex'in üst düğümü,
+  kaydındaki `parent_id` alanından bulunabildiği için ayrı bir üst düğüm eşlemesi döndürülmez.
+- Yapraklar da (boş alt düğüm listesiyle) dahil olmak üzere her vertex adjacency list'te yer alır.
+- Alt düğümler kimliklerine göre leksikografik sıralanır; eşleme anahtarları deterministiktir.
 
-Tree requirements:
+Ağaç gereksinimleri:
 
-- Exactly one root, and every non-root node has exactly one parent.
-- All vertices are reachable from the root, and there are no directed cycles.
-- Multiple roots and disconnected components are rejected.
-- Cyclic parent relationships are rejected, including a disconnected cycle alongside a valid root.
-- Empty datasets are rejected. A single valid leaf node is a valid rooted tree.
+- Tam olarak bir kök vardır ve kök dışındaki her düğümün tam olarak bir üst düğümü vardır.
+- Kökten tüm vertex'lere erişilebilir; directed cycle yoktur.
+- Birden fazla kök ve bağlantısız bileşenler reddedilir.
+- Geçerli bir kökün yanında bulunan bağlantısız cycle dahil, döngüsel üst düğüm ilişkileri reddedilir.
+- Boş veri kümeleri reddedilir. Tek bir geçerli yaprak düğüm, geçerli bir rooted tree'dir.
 
-A valid tree with V vertices has exactly V − 1 edges. This is **necessary but not sufficient**: a
-graph with V − 1 edges can still be invalid, for example a valid subtree plus a disconnected cycle.
-Reachability from a single root and the absence of cycles must be established separately.
+V vertex içeren geçerli bir ağacın tam olarak V − 1 edge'i vardır. Bu koşul **gerekli ancak yeterli değildir**:
+V − 1 edge içeren bir graph, örneğin geçerli bir alt ağacın yanında bağlantısız bir cycle bulunuyorsa,
+yine geçersiz olabilir. Tek kökten erişilebilirlik ve cycle bulunmaması ayrıca gösterilmelidir.
 
-Expected main hierarchy:
+Beklenen ana hiyerarşi:
 
 ```text
 BANK → CORP, RETAIL
@@ -197,270 +197,270 @@ REGION → BR-C, BR-D
 RETAIL → BR-A, BR-B
 ```
 
-Expected statistics: 8 vertices, 7 edges, root `BANK`, 4 internal vertices, 4 leaf vertices,
-maximum depth 3 (root depth 0). Leaf vertices appear at different depths (`BR-A` and `BR-B` at
-depth 2, `BR-C` and `BR-D` at depth 3).
+Beklenen istatistikler: 8 vertex, 7 edge, kök `BANK`, 4 iç vertex, 4 yaprak vertex,
+maksimum derinlik 3 (kök derinliği 0). Yaprak vertex'ler farklı derinliklerde bulunur (`BR-A` ve `BR-B`
+derinlik 2'de, `BR-C` ve `BR-D` derinlik 3'te).
 
-## 7. Algorithm Selection
+## 7. Algoritma Seçimi
 
-### Function contracts
+### Fonksiyon sözleşmeleri
 
-| Function | Contract |
+| Fonksiyon | Sözleşme |
 |---|---|
-| `validate_node_inputs(nodes) -> None` | Local structural validation in two passes; raises `ValueError` for invalid records, risk values, or parent references; never mutates input |
-| `build_rooted_tree(nodes) -> (root_id, tree, node_records)` | Validates the input once and returns the root identifier, the sorted children mapping, and a mapping of independent node records. Raises `ValueError` for an invalid tree (global validation) or invalid node-role risk fields. Parent information is available through `node_records` |
-| `post_order_traversal(root_id, tree) -> list[str]` | Deterministic iterative post-order of a validated tree, with each child before its parent |
-| `compute_subtree_states(tree, node_records, post_order) -> dict[str, SubtreeState]` | One state per vertex, in post-order. Requires valid mappings and a complete valid post-order. It is not a traversal validator: a parent-before-child violation may raise `KeyError`, but missing or duplicate vertices may pass without an exception |
-| `derive_risk_metrics(state) -> dict[str, int \| float \| None]` | Returns `total_exposure`, `expected_loss`, `weighted_pd`, `loss_rate`, and `leaf_count`; does not modify the state |
-| `reference_subtree_states(nodes) -> dict[str, SubtreeState]` | Independent NetworkX oracle that returns the same state mapping from the raw records |
+| `validate_node_inputs(nodes) -> None` | İki geçişte yerel yapısal doğrulama yapar; geçersiz kayıtlar, risk değerleri veya üst düğüm referansları için `ValueError` üretir; girdiyi değiştirmez |
+| `build_rooted_tree(nodes) -> (root_id, tree, node_records)` | Girdiyi bir kez doğrular; kök kimliğini, sıralı alt düğüm eşlemesini ve bağımsız düğüm kayıtları eşlemesini döndürür. Geçersiz ağaç (genel doğrulama) veya geçersiz düğüm-rolü risk alanlarında `ValueError` üretir. Üst düğüm bilgisi `node_records` üzerinden bulunur |
+| `post_order_traversal(root_id, tree) -> list[str]` | Doğrulanmış ağacın, her alt düğümün üst düğümden önce geldiği deterministik iterative post-order sırası |
+| `compute_subtree_states(tree, node_records, post_order) -> dict[str, SubtreeState]` | Post-order sırasıyla her vertex için bir state üretir. Geçerli eşlemeler ve eksiksiz, geçerli bir post-order gerektirir. Traversal doğrulayıcısı değildir: üst düğümün alt düğümden önce gelmesi `KeyError` üretebilir; ancak eksik veya yinelenen vertex'ler istisnasız geçebilir |
+| `derive_risk_metrics(state) -> dict[str, int \| float \| None]` | `total_exposure`, `expected_loss`, `weighted_pd`, `loss_rate` ve `leaf_count` döndürür; state'i değiştirmez |
+| `reference_subtree_states(nodes) -> dict[str, SubtreeState]` | Ham kayıtlardan aynı state eşlemesini döndüren bağımsız NetworkX oracle'ı |
 
-`SubtreeState` is an immutable `collections.namedtuple` with the four integer fields
-`total_exposure`, `weighted_pd_numerator`, `expected_loss_numerator`, and `leaf_count`. It compares
-equal to a plain tuple of the same values.
+`SubtreeState`, `total_exposure`, `weighted_pd_numerator`, `expected_loss_numerator` ve
+`leaf_count` adlı dört integer alanı içeren immutable `collections.namedtuple`'dır.
+Aynı değerleri içeren sıradan bir tuple ile eşit karşılaştırılır.
 
-Traversal and aggregation operate on an already validated rooted tree.
+Traversal ve toplulaştırma, önceden doğrulanmış bir rooted tree üzerinde çalışır.
 
 ### Iterative post-order traversal
 
-- Use an explicit stack, so the traversal has no recursion depth limit.
-- Process every child before its parent and respect the sorted child order.
-- Visit every vertex exactly once in a valid tree, without mutating the tree.
+- Açık bir stack kullanın; böylece traversal recursion derinliği sınırına takılmaz.
+- Her alt düğümü üst düğümünden önce işleyin ve sıralı alt düğüm düzenine uyun.
+- Geçerli bir ağaçta, ağacı değiştirmeden her vertex'i tam olarak bir kez ziyaret edin.
 
-Expected deterministic post-order for the approved dataset:
+Onaylı veri kümesi için beklenen deterministik post-order:
 
 `BR-C, BR-D, REGION, CORP, BR-A, BR-B, RETAIL, BANK`
 
 ### Tree Dynamic Programming
 
-State of vertex `v` (exact integers):
+`v` vertex'inin state'i (kesin integer'lar):
 
-| Component | Meaning |
+| Bileşen | Anlamı |
 |---|---|
-| `total_exposure` | Sum of leaf exposure in the subtree of `v` |
-| `weighted_pd_numerator` | Sum of `exposure × pd_bps` over the leaves |
-| `expected_loss_numerator` | Sum of `exposure × pd_bps × lgd_bps` over the leaves |
-| `leaf_count` | Number of leaf portfolios in the subtree |
+| `total_exposure` | `v` alt ağacındaki yaprak exposure değerlerinin toplamı |
+| `weighted_pd_numerator` | Yapraklar üzerindeki `exposure × pd_bps` toplamı |
+| `expected_loss_numerator` | Yapraklar üzerindeki `exposure × pd_bps × lgd_bps` toplamı |
+| `leaf_count` | Alt ağaçtaki yaprak portföy sayısı |
 
-Leaf base case:
+Yaprak base case:
 
 - `total_exposure = exposure_try`
 - `weighted_pd_numerator = exposure_try × pd_bps`
 - `expected_loss_numerator = exposure_try × pd_bps × lgd_bps`
 - `leaf_count = 1`
 
-Internal transition: each component equals the sum of the same component over the immediate child
-states.
+İç düğüm transition'ı: her bileşen, doğrudan alt düğümlerin state'lerindeki aynı bileşenin
+toplamına eşittir.
 
-Requirements:
+Gereksinimler:
 
-- Process vertices in valid post-order and compute each vertex state exactly once.
-- Store states in a mapping indexed by node identifier and reuse child states for parents.
-- Calculate an internal state in a single pass over its direct children with four integer
-  accumulators, without building temporary lists of child states.
-- Do not enumerate all descendants separately for each internal vertex.
-- Do not hard-code the hierarchy depth.
-- Do not count internal nodes as additional portfolios.
-- Keep DP states as exact integers; no premature floating-point division or rounding.
+- Vertex'leri geçerli post-order ile işleyin ve her vertex state'ini tam olarak bir kez hesaplayın.
+- State'leri düğüm kimliğiyle indekslenmiş bir eşlemede tutun ve üst düğümler için alt düğüm state'lerini yeniden kullanın.
+- İç state'i, alt düğüm state'lerinin geçici listelerini oluşturmadan, dört integer accumulator ile
+  doğrudan alt düğümler üzerinde tek geçişte hesaplayın.
+- Her iç vertex için tüm descendants'ı ayrı ayrı listelemeyin.
+- Hiyerarşi derinliğini sabit kodlamayın.
+- İç düğümleri ek portföy olarak saymayın.
+- DP state'lerini kesin integer olarak koruyun; erken floating-point bölme veya yuvarlama yapmayın.
 
-Derived metrics (computed from the exact states):
+Türetilmiş metrikler (kesin state'lerden hesaplanır):
 
-| Metric | Formula |
+| Metrik | Formül |
 |---|---|
-| Weighted PD (decimal ratio) | `weighted_pd_numerator / (total_exposure × 10000)` |
+| Ağırlıklı PD (ondalık oran) | `weighted_pd_numerator / (total_exposure × 10000)` |
 | Expected Loss (TRY) | `expected_loss_numerator / 100000000` |
 | Expected Loss Rate | `Expected Loss / total_exposure` |
 
-For zero exposure, weighted PD and expected loss rate are `None`, and expected loss is zero.
-Ratios stay decimal ratios in the code (for example `0.029`) and are compared with `math.isclose`.
-They are converted to percentages and rounded for presentation only. Expected loss is not rounded
-before display, so a fractional TRY amount (for example 83.32875) is preserved.
+Sıfır exposure için ağırlıklı PD ve expected loss rate `None`, expected loss ise sıfırdır.
+Oranlar kodda ondalık oran olarak kalır (örneğin `0.029`) ve `math.isclose` ile karşılaştırılır.
+Yalnızca sunum için yüzdeye çevrilip yuvarlanır. Expected loss gösterilmeden önce yuvarlanmaz;
+böylece kesirli TRY tutarı (örneğin 83.32875) korunur.
 
-**Why unweighted averaging is wrong.** Averaging child PD percentages ignores portfolio size.
-`RETAIL` has children with PD 1% (1000000 TRY) and 3% (2000000 TRY): the unweighted average is
-2.00%, while the exposure-weighted PD is 2.3333...%. At the bank level, the average of the four
-leaf PDs is 2.50%, while the exposure-weighted PD is 2.90%.
+**Ağırlıksız ortalama neden yanlıştır?** Alt düğümlerin PD yüzdelerinin ortalaması portföy büyüklüğünü yok sayar.
+`RETAIL` alt düğümlerinin PD değerleri 1% (1000000 TRY) ve 3%'tür (2000000 TRY): ağırlıksız ortalama
+2.00%, exposure ağırlıklı PD ise 2.3333...%'tir. Banka düzeyinde dört yaprak
+PD'sinin ortalaması 2.50%, exposure ağırlıklı PD ise 2.90%'dır.
 
-**Why summing every stored state double counts.** Each stored state already includes all leaf
-portfolios below that vertex. Summing the exposure of all eight stored states gives 37000000 TRY
-instead of 10000000 TRY, and summing expected loss gives 518000 TRY instead of 138000 TRY. Only
-the root state (or the states of a set of disjoint subtrees) represents each leaf exactly once.
+**Saklanan tüm state'leri toplamak neden double counting oluşturur?** Her state, ilgili vertex'in altındaki
+tüm yaprak portföyleri zaten içerir. Saklanan sekiz state'in exposure değerlerini toplamak 10000000 TRY
+yerine 37000000 TRY, expected loss değerlerini toplamak ise 138000 TRY yerine 518000 TRY verir.
+Her yaprağı tam olarak bir kez temsil eden, yalnızca kök state'i (veya ayrık alt ağaçların state'leri) olur.
 
-This is a Tree DP aggregation problem, not an optimization problem: there is no choice to make at
-any vertex.
+Bu bir Tree DP toplulaştırma problemidir, optimizasyon problemi değildir: hiçbir vertex'te
+yapılması gereken bir seçim yoktur.
 
-### Independent reference validation strategy
+### Bağımsız referans doğrulama stratejisi
 
-NetworkX serves only as an independent reference, never as a replacement for the custom
-implementation.
+NetworkX yalnızca bağımsız referans olarak kullanılır; özel uygulamanın yerini almaz.
 
-- Build a separate `nx.DiGraph` directly from the original node records, with every node added
-  (including a single-node tree) and parent-to-child edges.
-- Validate the directed tree with `nx.is_arborescence`, and validate root reachability and
-  parent-child relationships. Empty datasets, invalid hierarchies, and invalid node-role risk fields
-  raise `ValueError`.
-- For each node, enumerate its descendants with `nx.descendants` (one node at a time, without
-  caching), add the node itself, keep the vertices with out-degree 0, and calculate exposure,
-  weighted PD numerator, expected loss numerator, and leaf count directly from the original leaf
-  records. Zero-exposure leaves are included in the leaf count.
-- Compare all subtree states with the custom Tree DP results, by vertex identifier. Derived metrics
-  are compared with exact `Fraction` arithmetic and a floating-point tolerance.
+- Özgün düğüm kayıtlarından doğrudan ayrı bir `nx.DiGraph` oluşturun; her düğümü (tek düğümlü
+  ağaç dahil) ve üst düğümden alt düğüme edge'leri ekleyin.
+- Directed tree'yi `nx.is_arborescence` ile, kökten erişilebilirliği ve üst-alt düğüm ilişkilerini
+  doğrulayın. Boş veri kümeleri, geçersiz hiyerarşiler ve geçersiz düğüm-rolü risk alanları
+  `ValueError` üretir.
+- Her düğümün descendants'ını `nx.descendants` ile listeleyin (önbelleğe almadan, bir seferde bir
+  düğüm), düğümün kendisini ekleyin, out-degree değeri 0 olan vertex'leri tutun ve exposure,
+  ağırlıklı PD payı, expected loss payı ve yaprak sayısını doğrudan özgün yaprak
+  kayıtlarından hesaplayın. Sıfır exposure değerli yapraklar yaprak sayısına dahildir.
+- Tüm subtree state'lerini vertex kimliğine göre özel Tree DP sonuçlarıyla karşılaştırın. Türetilmiş metrikler
+  kesin `Fraction` aritmetiği ve floating-point toleransıyla karşılaştırılır.
 
-The reference does not call the custom tree builder, post-order traversal, Tree DP aggregation, or
-derived metric function. It **shares the local schema validator `validate_node_inputs` and the
-`SubtreeState` representation** with the custom implementation, so it does not independently
-validate those shared components. Descendant enumeration is a small-dataset correctness oracle, not
-the selected aggregation algorithm.
+Referans; özel tree builder, post-order traversal, Tree DP toplulaştırması veya
+türetilmiş metrik fonksiyonunu çağırmaz. Özel uygulamayla **yerel şema doğrulayıcısı
+`validate_node_inputs` ve `SubtreeState` gösterimini paylaşır**; dolayısıyla bu ortak
+bileşenleri bağımsız doğrulamaz. Descendant enumeration, küçük veri kümeleri için doğruluk oracle'ıdır;
+seçilen toplulaştırma algoritması değildir.
 
-The notebook compares the reference with the custom pipeline on the main dataset, ten focused
-fixtures (including the sensitivity dataset), and six invalid cases that both builders must reject.
+Notebook, referansı özel pipeline ile ana veri kümesinde, on odaklı fixture'da
+(duyarlılık veri kümesi dahil) ve her iki builder'ın reddetmesi gereken altı geçersiz durumda karşılaştırır.
 
-### Complexity contract
+### Karmaşıklık sözleşmesi
 
-`V` is the number of vertices, `E` the number of directed edges, and `d(v)` the number of children
-of vertex `v`. For a valid tree, `E = V − 1`. Bounds assume expected constant-time dictionary and
-set operations, constant-cost identifier comparisons, and constant-cost integer arithmetic.
+`V` vertex sayısı, `E` directed edge sayısı ve `d(v)`, `v` vertex'inin alt düğüm
+sayısıdır. Geçerli bir ağaçta `E = V − 1` olur. Sınırlar; dictionary ve set işlemlerinin beklenen
+sabit zamanda, kimlik karşılaştırmalarının ve integer aritmetiğinin sabit maliyetle çalıştığını varsayar.
 
-| Component | Time | Auxiliary / extra space |
+| Bileşen | Zaman | Yardımcı / ek alan |
 |---|---|---|
-| Structural input validation | O(V) expected | O(V) |
-| Construction (before sorting) | O(V + E) expected | O(V + E) = O(V) storage |
-| Root reachability validation | O(V + E) | O(V) |
-| Node-role validation | O(V) | O(1) |
-| Vertex identifier sorting | O(V log V) | — |
-| Child list sorting | O(Σ d(v) log d(v)) | — |
-| Post-order traversal | O(V + E) = O(V) | O(V) worst-case stack (not O(H)), O(V) output |
-| Bottom-up Tree DP (given a valid post-order) | O(V + E) = O(V) | O(1) auxiliary excluding the returned states, O(V) returned states |
-| Derived metrics | O(1) per state, O(V) for all states | O(V) if all metrics are retained |
-| Reference: graph construction | O(V + E) expected | O(V + E) |
-| Reference: descendant enumeration | O(V²) worst case | O(V) peak, including the output states |
+| Yapısal girdi doğrulaması | Beklenen O(V) | O(V) |
+| Oluşturma (sıralamadan önce) | Beklenen O(V + E) | O(V + E) = O(V) depolama |
+| Kökten erişilebilirlik doğrulaması | O(V + E) | O(V) |
+| Düğüm rolü doğrulaması | O(V) | O(1) |
+| Vertex kimliklerini sıralama | O(V log V) | — |
+| Alt düğüm listelerini sıralama | O(Σ d(v) log d(v)) | — |
+| Post-order traversal | O(V + E) = O(V) | En kötü durumda O(V) stack (O(H) değil), O(V) çıktı |
+| Bottom-up Tree DP (geçerli post-order verildiğinde) | O(V + E) = O(V) | Döndürülen state'ler hariç O(1) yardımcı alan, O(V) döndürülen state |
+| Türetilmiş metrikler | State başına O(1), tüm state'ler için O(V) | Tüm metrikler tutulursa O(V) |
+| Referans: graph oluşturma | Beklenen O(V + E) | O(V + E) |
+| Referans: descendant enumeration | En kötü durumda O(V²) | Çıktı state'leri dahil tepe O(V) |
 
-The complete custom pipeline including deterministic sorting is O(V log V) in the worst case for
-V ≥ 2, with O(V) total algorithmic storage. A single-node tree needs constant work. The sensitivity
-experiment is one full recomputation of this pipeline, not an incremental update.
-Independent descendant enumeration can require quadratic time across all subtrees of a chain-shaped
-tree, because the subtree sizes sum to Θ(V²); it is used only on small validation datasets.
-Visualization, the reference validation, and the notebook assertions are not part of the pipeline
-bound. No empirical performance or memory benchmark is performed.
+Deterministik sıralama dahil tüm özel pipeline, V ≥ 2 için en kötü durumda O(V log V)
+zaman ve toplam O(V) algoritmik depolama kullanır. Tek düğümlü ağaç sabit iş gerektirir. Duyarlılık
+deneyi bu pipeline'ın bir kez tam yeniden hesaplanmasıdır; incremental update değildir.
+Bağımsız descendant enumeration, zincir biçimli bir ağacın tüm alt ağaçlarında quadratic zaman
+gerektirebilir; çünkü subtree büyüklükleri toplamı Θ(V²)'dir. Yalnızca küçük doğrulama veri kümelerinde kullanılır.
+Görselleştirme, referans doğrulaması ve notebook assertion'ları pipeline
+sınırına dahil değildir. Ampirik performans veya bellek benchmark'ı yapılmaz.
 
-## 8. Notebook Structure
+## 8. Notebook Yapısı
 
-| Section | Topic |
+| Bölüm | Konu |
 |---|---|
-| 00 | Learning Objectives & Business Problem |
-| 01 | Synthetic Risk Dataset |
-| 02 | Rooted Tree Modeling & Validation |
+| 00 | Öğrenme Hedefleri ve İş Problemi |
+| 01 | Sentetik Risk Veri Kümesi |
+| 02 | Rooted Tree Modelleme ve Doğrulama |
 | 03 | Post-Order Traversal |
 | 04 | Bottom-Up Tree Dynamic Programming |
-| 05 | Risk Aggregation & Visualization |
-| 06 | Risk Sensitivity Analysis |
-| 07 | Correctness & Complexity Analysis |
-| 08 | Engineering Decision |
+| 05 | Risk Toplulaştırma ve Görselleştirme |
+| 06 | Risk Duyarlılık Analizi |
+| 07 | Doğruluk ve Karmaşıklık Analizi |
+| 08 | Mühendislik Kararı |
 
-Notebook path: `labs/lab05/lab05_tree_dynamic_programming.ipynb`.
-Target size: 25–35 cells in total, about 15–20 of them executable code cells, and three short
-student exercises. The final notebook has 34 cells (17 Markdown, 17 code), three student exercises
-(in Sections 03, 04, and 06), and one static Matplotlib visualization (the expected loss of the four
-leaf portfolios). Section 08 ends with a compact final checkpoint, which does not replace a full
-"Restart & Run All". The notebook reads as a completed classroom deliverable and contains no
-development-stage language.
+Notebook yolu: `labs/lab05/lab05_tree_dynamic_programming.ipynb`.
+Hedef boyut: yaklaşık 15–20'si çalıştırılabilir kod hücresi olmak üzere toplam 25–35 hücre ve üç kısa
+öğrenci alıştırması. Son notebook 34 hücre (17 Markdown, 17 kod), üç öğrenci alıştırması
+(Bölüm 03, 04 ve 06'da) ve bir statik Matplotlib görselleştirmesi (dört
+yaprak portföyün expected loss değeri) içerir. Bölüm 08, tam bir
+"Restart & Run All" işleminin yerini almayan kısa bir son kontrolle biter. Notebook tamamlanmış bir sınıf
+materyali olarak sunulur ve geliştirme aşaması ifadeleri içermez.
 
-### Running the notebook
+### Notebook'u çalıştırma
 
-From the repository root, with the project environment installed (`uv sync`):
+Proje ortamı kurulduktan sonra (`uv sync`) depo kökünden:
 
 ```text
 uv run jupyter lab labs/lab05/lab05_tree_dynamic_programming.ipynb
 ```
 
-Run the cells from top to bottom ("Restart & Run All"); later cells reuse earlier variables.
-For a headless run:
+Hücreleri yukarıdan aşağıya çalıştırın ("Restart & Run All"); sonraki hücreler önceki değişkenleri yeniden kullanır.
+Headless çalıştırma için:
 
 ```text
 uv run jupyter nbconvert --to notebook --execute labs/lab05/lab05_tree_dynamic_programming.ipynb --output-dir <directory outside the repository>
 ```
 
-The committed notebook keeps its outputs cleared.
+Commit edilen notebook'un çıktıları temizlenmiş olarak tutulur.
 
-## 9. Scope Constraints
+## 9. Kapsam Kısıtları
 
-- ~30-minute guided implementation, led by the instructor (target duration only).
-- Participants are not expected to write all code from scratch.
-- Small static synthetic dataset (8 nodes), plus tiny fixtures for edge cases.
-- Two or three short student exercises.
-- Basic assertion-based correctness validation and concise complexity analysis.
-- Independent execution from a clean kernel; no dependency on previous LABs.
-- No new dependencies, and no new architecture, design patterns, or class hierarchies.
+- Eğitmen eşliğinde ~30 dakikalık yönlendirmeli uygulama (yalnızca hedef süre).
+- Katılımcıların tüm kodu sıfırdan yazması beklenmez.
+- Küçük, statik, sentetik veri kümesi (8 düğüm) ve edge case'ler için küçük fixture'lar.
+- İki veya üç kısa öğrenci alıştırması.
+- Assertion tabanlı temel doğruluk doğrulaması ve kısa karmaşıklık analizi.
+- Temiz kernel'den bağımsız çalıştırma; önceki LAB'lara bağımlılık yoktur.
+- Yeni bağımlılık, mimari, design pattern veya sınıf hiyerarşisi yoktur.
 
-## 10. Out of Scope
+## 10. Kapsam Dışı
 
-- Real customer or bank data
-- Production credit risk modeling
-- Regulatory capital calculation
-- IFRS 9 Expected Credit Loss implementation
-- Forward-looking macroeconomic scenarios
-- Discounting and maturity modeling
-- Portfolio correlation and concentration risk modeling
-- Value at Risk and stress testing engines
-- Model calibration
-- Overlapping portfolios and shared leaf ownership
-- DAG-based organizational hierarchies
-- Recursive implementation as a second full algorithm
+- Gerçek müşteri veya banka verileri
+- Production kredi riski modelleme
+- Düzenleyici sermaye hesaplama
+- IFRS 9 Expected Credit Loss uygulaması
+- İleriye dönük makroekonomik senaryolar
+- İskonto ve vade modelleme
+- Portföy korelasyonu ve yoğunlaşma riski modelleme
+- Value at Risk ve stress testing motorları
+- Model kalibrasyonu
+- Örtüşen portföyler ve ortak yaprak sahipliği
+- DAG tabanlı organizasyon hiyerarşileri
+- İkinci tam algoritma olarak recursive uygulama
 - Rerooting Dynamic Programming
 - Tree Knapsack
-- Subtree optimization problems
-- Incremental state update engines
-- Real-time risk calculation
-- Large-scale benchmarks
-- Production-scale runtime or memory validation
-- API or database integration
-- New dependencies or infrastructure changes
+- Subtree optimizasyon problemleri
+- Incremental state update motorları
+- Gerçek zamanlı risk hesaplama
+- Büyük ölçekli benchmark'lar
+- Production ölçeğinde çalışma zamanı veya bellek doğrulaması
+- API veya veritabanı entegrasyonu
+- Yeni bağımlılıklar veya altyapı değişiklikleri
 
-## 11. Acceptance Criteria
+## 11. Kabul Kriterleri
 
-Floating-point derived metrics are compared with appropriate tolerances. Exact integer DP states are
-compared exactly.
+Floating-point türetilmiş metrikler uygun toleranslarla karşılaştırılır. Kesin integer DP state'leri
+tam eşitlikle karşılaştırılır.
 
-| # | Criterion | Validation method |
+| # | Kriter | Doğrulama yöntemi |
 |---|---|---|
-| AC-1 | Invalid node records and invalid risk input values raise `ValueError` | Assert `ValueError` for non-list input, non-dictionary records, missing fields, duplicate, blank, or whitespace-only IDs and names, boolean or out-of-range values, and wrong node-role risk fields |
-| AC-2 | Invalid rooted trees, including multiple roots and disconnected cycles, are rejected | Assert `ValueError` for multiple roots, self-parent, unknown parent, cycles, a cycle alongside a valid root, and empty input |
-| AC-3 | The main tree contains 8 vertices, 7 edges, the expected root, and four leaf vertices | Assert the counts, the root `BANK`, and the expected sorted children mapping |
-| AC-4 | Post-order traversal matches the deterministic expected order and processes each vertex exactly once | Assert the expected order list and that its length equals the vertex count with no duplicates |
-| AC-5 | Every child precedes its parent in post-order | Assert the position of each child is smaller than the position of its parent |
-| AC-6 | All leaf DP states match the independent ground truth | Exact integer comparison with the leaf rows of the ground truth |
-| AC-7 | All internal DP states match the independent ground truth | Exact integer comparison with the internal rows of the ground truth |
-| AC-8 | Bank-level exposure equals 10000000 TRY and expected loss equals 138000 TRY | Assert the exact root state values |
-| AC-9 | Bank-level weighted PD equals 2.90%, expected loss rate equals 1.38%, and leaf count equals four | Assert with a floating-point tolerance for ratios and exactly for the count |
-| AC-10 | The sensitivity experiment produces the expected ancestor state changes without altering the unrelated subtree | Compare `BR-D`, `REGION`, `CORP`, and `BANK` with the sensitivity ground truth; assert `RETAIL` states are unchanged |
-| AC-11 | Single-node trees, zero-exposure portfolios, unbalanced trees, forward references, and invalid hierarchy edge cases are handled correctly | Small hand-computed fixtures |
-| AC-12 | Independent NetworkX-based reference validation confirms all subtree states | Compare every node state with descendant-enumeration results from a separately built graph |
-| AC-13 | Original datasets, tree mappings, and computed input states remain unchanged by subsequent operations | Compare deep copies before and after |
-| AC-14 | The notebook executes successfully from a clean kernel without previous LABs | Clean-kernel execution with `jupyter nbconvert --execute` |
-| AC-15 | The notebook remains within the approved classroom scope | Cell counts within the Section 8 targets; no Section 10 items present |
+| AC-1 | Geçersiz düğüm kayıtları ve risk girdi değerleri `ValueError` üretir | Liste olmayan girdi, sözlük olmayan kayıt, eksik alan, yinelenen, boş veya yalnızca boşluk içeren kimlik ve ad, boolean veya aralık dışı değer ve yanlış düğüm-rolü risk alanları için `ValueError` assertion'ı |
+| AC-2 | Birden fazla kök ve bağlantısız cycle dahil geçersiz rooted tree'ler reddedilir | Birden fazla kök, kendi kendinin üst düğümü olma, bilinmeyen üst düğüm, cycle, geçerli kökün yanında cycle ve boş girdi için `ValueError` assertion'ı |
+| AC-3 | Ana ağaç 8 vertex, 7 edge, beklenen kök ve dört yaprak vertex içerir | Sayılar, `BANK` kökü ve beklenen sıralı alt düğüm eşlemesi için assertion |
+| AC-4 | Post-order traversal, deterministik beklenen sırayla eşleşir ve her vertex'i tam bir kez işler | Beklenen sıra listesi ve uzunluğunun tekrar içermeden vertex sayısına eşit olması için assertion |
+| AC-5 | Post-order'da her alt düğüm üst düğümünden önce gelir | Her alt düğüm konumunun üst düğüm konumundan küçük olması için assertion |
+| AC-6 | Tüm yaprak DP state'leri bağımsız ground truth ile eşleşir | Ground truth'un yaprak satırlarıyla kesin integer karşılaştırması |
+| AC-7 | Tüm iç DP state'leri bağımsız ground truth ile eşleşir | Ground truth'un iç düğüm satırlarıyla kesin integer karşılaştırması |
+| AC-8 | Banka düzeyinde exposure 10000000 TRY, expected loss 138000 TRY olur | Kesin kök state değerleri için assertion |
+| AC-9 | Banka düzeyinde ağırlıklı PD 2.90%, expected loss rate 1.38%, yaprak sayısı dört olur | Oranlar için floating-point toleransıyla, sayı için tam eşitlikle assertion |
+| AC-10 | Duyarlılık deneyi, ilgisiz alt ağacı değiştirmeden beklenen ata state değişikliklerini üretir | `BR-D`, `REGION`, `CORP` ve `BANK` değerlerini duyarlılık ground truth'uyla karşılaştırma; `RETAIL` state'lerinin değişmediğine assertion |
+| AC-11 | Tek düğümlü ağaçlar, sıfır exposure portföyler, dengesiz ağaçlar, ileri referanslar ve geçersiz hiyerarşi edge case'leri doğru ele alınır | Elle hesaplanmış küçük fixture'lar |
+| AC-12 | Bağımsız NetworkX tabanlı referans doğrulaması tüm subtree state'lerini doğrular | Her düğüm state'ini ayrı oluşturulmuş graph'ın descendant-enumeration sonuçlarıyla karşılaştırma |
+| AC-13 | Özgün veri kümeleri, ağaç eşlemeleri ve hesaplanmış girdi state'leri sonraki işlemlerle değişmez | Öncesi ve sonrası deep copy'leri karşılaştırma |
+| AC-14 | Notebook, önceki LAB'lar olmadan temiz kernel'den başarıyla çalışır | `jupyter nbconvert --execute` ile temiz kernel çalıştırması |
+| AC-15 | Notebook onaylı sınıf kapsamı içinde kalır | Hücre sayıları Bölüm 8 hedefleri içinde; Bölüm 10 öğeleri yok |
 
-## 12. Development Roadmap
+## 12. Geliştirme Yol Haritası
 
-| Stage | Description | Status |
+| Aşama | Açıklama | Durum |
 |---|---|---|
-| Stage 01 | Business Problem & Scope | Completed |
-| Stage 02 | Synthetic Dataset & Rooted Tree Modeling | Completed |
-| Stage 03 | Post-Order Traversal | Completed |
-| Stage 04 | Bottom-Up Tree DP & Risk Sensitivity | Completed |
-| Stage 05 | Correctness Testing & Complexity | Completed |
-| Stage 06 | Engineering Decision & Validation | Completed |
+| Aşama 01 | İş Problemi ve Kapsam | Tamamlandı |
+| Aşama 02 | Sentetik Veri Kümesi ve Rooted Tree Modelleme | Tamamlandı |
+| Aşama 03 | Post-Order Traversal | Tamamlandı |
+| Aşama 04 | Bottom-Up Tree DP ve Risk Duyarlılığı | Tamamlandı |
+| Aşama 05 | Doğruluk Testleri ve Karmaşıklık | Tamamlandı |
+| Aşama 06 | Mühendislik Kararı ve Doğrulama | Tamamlandı |
 
-Each stage requires approval before the next begins.
+Her aşama, bir sonraki başlamadan önce onay gerektirir.
 
-## 13. Expected Learning Outcomes
+## 13. Beklenen Öğrenme Kazanımları
 
-Participants will be able to:
+Katılımcılar:
 
-- Model an organizational hierarchy as a rooted tree and validate it.
-- Explain why V − 1 edges alone do not prove tree validity.
-- Implement and trace iterative post-order traversal with an explicit stack.
-- Define a Tree DP state, base case, and transition, and compute every subtree state exactly once.
-- Aggregate exposure, expected loss, and leaf count while avoiding double counting.
-- Explain why exposure-weighted PD differs from an unweighted average of child PD values.
-- Predict and verify how a leaf-level change propagates to ancestor states.
-- State the complexity of each phase, including the separate cost of sorting.
-- Treat the results as synthetic educational values, not regulatory risk metrics.
+- Organizasyon hiyerarşisini rooted tree olarak modelleyip doğrulayabilir.
+- Yalnızca V − 1 edge'in neden ağaç geçerliliğini kanıtlamadığını açıklayabilir.
+- Açık stack ile iterative post-order traversal uygulayıp izleyebilir.
+- Tree DP state, base case ve transition tanımlayıp her subtree state'ini tam bir kez hesaplayabilir.
+- Double counting'i önleyerek exposure, expected loss ve yaprak sayısını toplulaştırabilir.
+- Exposure ağırlıklı PD'nin alt düğüm PD değerlerinin ağırlıksız ortalamasından neden farklı olduğunu açıklayabilir.
+- Yaprak düzeyindeki değişikliğin ata state'lerine nasıl yayıldığını tahmin edip doğrulayabilir.
+- Sıralamanın ayrı maliyeti dahil her aşamanın karmaşıklığını belirtebilir.
+- Sonuçları düzenleyici risk metrikleri olarak değil, sentetik eğitim değerleri olarak değerlendirebilir.
+
