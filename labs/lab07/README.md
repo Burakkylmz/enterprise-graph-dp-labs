@@ -1,96 +1,96 @@
 # LAB 07 — Constrained Payment Routing
 
-## 1. Overview
+## 1. Genel Bakış
 
-| Item | Value |
+| Öğe | Değer |
 |---|---|
 | Lab | 07 |
-| Title | Constrained Payment Routing |
-| Session | Day 02 — Session 07 |
-| Topic | Hop-Constrained Shortest Paths with Exact-Hop Dynamic Programming |
-| Language | Python 3.12 |
-| Format | Jupyter Notebook, instructor-led |
+| Başlık | Constrained Payment Routing |
+| Oturum | Gün 02 — Oturum 07 |
+| Konu | Exact-Hop Dynamic Programming ile Hop-Constrained Shortest Paths |
+| Dil | Python 3.12 |
+| Biçim | Jupyter Notebook, eğitmen eşliğinde |
 | Notebook | `labs/lab07/lab07_constrained_payment_routing.ipynb` |
-| Target Hands-on Duration | ~30 minutes, with a 40-minute planning upper limit; an unverified planning target, not yet validated in a real classroom |
-| Data | Fully synthetic |
+| Hedef Uygulama Süresi | ~30 dakika, planlanan üst sınır 40 dakika; doğrulanmamış planlama hedefidir, gerçek bir sınıfta henüz doğrulanmadı |
+| Veri | Tamamen sentetik |
 
-This lab finds the cheapest interbank payment route that uses **at most K hops**. Participants see why
-one shortest distance per vertex is not enough under a hop budget, expand the state to
-`(hops used, vertex)`, and fill an exact-hop dynamic programming table layer by layer. They then
-select the best layer for the target, reconstruct a feasible route through layer-aware predecessors,
-and study how the hop budget changes the optimal cost.
+Bu lab **en fazla K hop** kullanan en ucuz bankalar arası ödeme rotasını bulur. Katılımcılar,
+hop bütçesi altında vertex başına tek shortest distance değerinin neden yetmediğini görür,
+state'i `(hops used, vertex)` biçiminde genişletir ve exact-hop dynamic programming tablosunu katman
+katman doldurur. Ardından hedef için en iyi katmanı seçer, katman bilgisi taşıyan predecessor'larla
+uygulanabilir rota oluşturur ve hop bütçesinin optimal maliyeti nasıl değiştirdiğini inceler.
 
-The lab reuses the LAB 06 baseline dataset as a copy, but it is **independent** of LAB 01 through
-LAB 06: the notebook imports nothing from earlier notebooks. It is a mathematical optimization
-exercise, not a production payment routing engine.
+Lab, LAB 06 başlangıç veri kümesini kopya olarak kullanır; ancak LAB 01–LAB 06'dan
+**bağımsızdır**: notebook önceki notebook'lardan hiçbir şey import etmez. Matematiksel optimizasyon
+alıştırmasıdır; production payment routing motoru değildir.
 
-## 2. Business Problem
+## 2. İş Problemi
 
-An originating bank must send a payment to a beneficiary bank through correspondent banks, payment
-hubs, clearing banks, and settlement providers. Every directed hop has a synthetic integer routing
-cost. The objective is to find a route of **minimum total cost** that uses **at most K hops**.
+Gönderen banka; muhabir bankalar, ödeme merkezleri, takas bankaları ve mutabakat sağlayıcıları
+üzerinden alıcı bankaya ödeme göndermelidir. Her directed hop'un sentetik integer routing
+maliyeti vardır. Amaç **en fazla K hop** kullanan **minimum toplam maliyetli** rotayı bulmaktır.
 
-**A hop is one directed edge traversal, not an intermediate institution.** A route with `k` hops
-has `k` edges and passes through `k − 1` intermediate institutions.
+**Hop, ara kurum değil, bir directed edge geçişidir.** `k` hop'lu rota
+`k` edge içerir ve `k − 1` ara kurumdan geçer.
 
-The lab answers the following questions:
+Lab şu soruları yanıtlar:
 
-- What is the cheapest feasible route under a given hop budget?
-- How does the hop budget affect routing cost?
-- Why is a single distance per vertex insufficient?
-- What happens when no feasible route exists?
-- How can Dynamic Programming preserve the necessary state information?
-- How can a feasible optimal route be reconstructed?
+- Verilen hop bütçesi altında en ucuz uygulanabilir rota nedir?
+- Hop bütçesi routing maliyetini nasıl etkiler?
+- Vertex başına tek distance neden yetersizdir?
+- Uygulanabilir rota yoksa ne olur?
+- Dynamic Programming gerekli state bilgisini nasıl korur?
+- Uygulanabilir optimal rota nasıl yeniden oluşturulur?
 
-### Cost model
+### Maliyet modeli
 
-All weights are **synthetic integer cost scores**. They do not represent real transfer fees or
-currency amounts.
+Tüm ağırlıklar **sentetik integer maliyet skorlarıdır**. Gerçek transfer ücretlerini veya
+para tutarlarını temsil etmez.
 
-### Assumptions
+### Varsayımlar
 
-- Edge costs are additive and independent of the selected route.
-- The graph and the hop budget are fixed during each optimization run.
-- The only constraint is the maximum hop budget `K`. There are no capacity or liquidity constraints.
-- No payment is executed.
+- Edge maliyetleri toplanabilirdir ve seçilen rotadan bağımsızdır.
+- Graph ve hop bütçesi her optimizasyon çalıştırması boyunca sabittir.
+- Tek kısıt maksimum hop bütçesi `K`'dır. Kapasite veya likidite kısıtı yoktur.
+- Ödeme gerçekleştirilmez.
 
-This is a **mathematical optimization problem**, not a production payment routing engine.
+Bu **matematiksel bir optimizasyon problemidir**; production payment routing motoru değildir.
 
-## 3. Learning Objectives
+## 3. Öğrenme Hedefleri
 
-After this lab, participants can:
+Bu lab sonrasında katılımcılar:
 
-- Explain why a hop budget makes one shortest distance per vertex insufficient.
-- Define an expanded state `(k, v)` and write the exact-hop recurrence.
-- Fill a layered dynamic programming table from a base case, reading only the previous layer.
-- Distinguish an exact-hop table from an at-most-hop answer.
-- Store layer-aware predecessors and reconstruct a route that decreases the layer by exactly one per
-  step.
-- Select the best target state across layers with an explicit tie-breaking rule.
-- Handle infeasible targets and source-equals-target consistently.
-- Explain why exact-hop walks may repeat vertices while the selected optimal route need not.
-- Verify a dynamic programming table with an independent bounded enumeration.
-- State the time and space complexity of each phase, including the cost of the full table.
-- Describe how the optimal cost changes as the hop budget grows.
+- Hop bütçesinin vertex başına tek shortest distance değerini neden yetersiz kıldığını açıklayabilir.
+- Genişletilmiş `(k, v)` state'ini tanımlayıp exact-hop recurrence yazabilir.
+- Yalnızca önceki katmanı okuyarak base case'ten katmanlı dynamic programming tablosu doldurabilir.
+- Exact-hop tablosunu at-most-hop yanıttan ayırabilir.
+- Katman bilgisi taşıyan predecessor'ları saklayıp her adımda katmanı tam bir azaltan rota
+  oluşturabilir.
+- Açık tie-breaking kuralıyla katmanlar arasından en iyi hedef state'ini seçebilir.
+- Uygulanamaz hedefleri ve kaynak-hedef eşitliğini tutarlı ele alabilir.
+- Exact-hop walk'larının vertex tekrarlayabilmesine karşın seçilen optimal rotanın neden buna gerek duymadığını açıklayabilir.
+- Dynamic programming tablosunu bağımsız bounded enumeration ile doğrulayabilir.
+- Tam tablonun maliyeti dahil her aşamanın zaman ve alan karmaşıklığını belirtebilir.
+- Hop bütçesi büyüdükçe optimal maliyetin nasıl değiştiğini açıklayabilir.
 
-## 4. Prerequisites
+## 4. Ön Koşullar
 
-- Python basics: functions, lists, dictionaries, sets, tuples.
-- Shortest path vocabulary from LAB 06 (weighted directed graph, edge relaxation, predecessor
-  mapping, route reconstruction, unreachable vertices represented by `math.inf`).
-- Graph vocabulary from LAB 02 and LAB 04 (directed edge, cycle, DAG, reachability).
-- Dynamic Programming vocabulary from LAB 03 through LAB 05 (state, base case, transition,
-  processing order).
-- Environment: Python 3.12, JupyterLab, NetworkX, and Matplotlib, already defined in `pyproject.toml`.
-- No dependency changes are required.
+- Python temelleri: fonksiyonlar, listeler, sözlükler, kümeler, tuple'lar.
+- LAB 06'daki shortest path terminolojisi (weighted directed graph, edge relaxation, predecessor
+  eşlemesi, rota oluşturma, `math.inf` ile temsil edilen erişilemeyen vertex'ler).
+- LAB 02 ve LAB 04'teki graph terminolojisi (directed edge, cycle, DAG, erişilebilirlik).
+- LAB 03–LAB 05'teki Dynamic Programming terminolojisi (state, base case, transition,
+  işleme sırası).
+- Ortam: `pyproject.toml` içinde zaten tanımlı Python 3.12, JupyterLab, NetworkX ve Matplotlib.
+- Bağımlılık değişikliği gerekmez.
 
-LAB 06 left constrained routing for this lab. LAB 07 does not use Dijkstra or Bellman-Ford.
+LAB 06, constrained routing'i bu lab'a bırakmıştır. LAB 07, Dijkstra veya Bellman-Ford kullanmaz.
 
-## 5. Synthetic Dataset Contract
+## 5. Sentetik Veri Kümesi Sözleşmesi
 
-### Vertex records
+### Vertex kayıtları
 
-| Node ID | Node Name |
+| Düğüm Kimliği | Düğüm Adı |
 |---|---|
 | A | Originating Bank |
 | B | Correspondent Bank |
@@ -100,9 +100,9 @@ LAB 06 left constrained routing for this lab. LAB 07 does not use Dijkstra or Be
 | F | Beneficiary Bank |
 | G | Unreachable Payment Provider |
 
-### Directed edge records
+### Directed edge kayıtları
 
-| Source | Destination | Weight |
+| Kaynak | Hedef | Ağırlık |
 |---|---|---:|
 | A | B | 8 |
 | A | C | 2 |
@@ -117,62 +117,62 @@ LAB 06 left constrained routing for this lab. LAB 07 does not use Dijkstra or Be
 | E | F | 2 |
 | G | F | 1 |
 
-Raw data representations:
+Ham veri gösterimleri:
 
-- `nodes: list[dict]` with the required fields `node_id` and `node_name`.
-- `edges: list[dict]` with the required fields `source`, `destination`, and `weight`.
+- Zorunlu `node_id` ve `node_name` alanlarıyla `nodes: list[dict]`.
+- Zorunlu `source`, `destination` ve `weight` alanlarıyla `edges: list[dict]`.
 
-All records are synthetic. The dataset is defined inside the LAB 07 notebook.
+Tüm kayıtlar sentetiktir. Veri kümesi LAB 07 notebook'u içinde tanımlanır.
 
-### Expected main graph
+### Beklenen ana graph
 
-| Property | Value |
+| Özellik | Değer |
 |---|---|
-| Vertices | 7 |
-| Directed edges | 12 |
-| Total edge weight | 63 |
-| Source | `A` |
-| Target | `F` |
-| Default maximum hop budget | `K = 3` |
-| Unreachable vertex from `A` | `G` |
+| Vertex'ler | 7 |
+| Directed edge'ler | 12 |
+| Toplam edge ağırlığı | 63 |
+| Kaynak | `A` |
+| Hedef | `F` |
+| Varsayılan maksimum hop bütçesi | `K = 3` |
+| `A`'dan erişilemeyen vertex | `G` |
 
-The graph contains directed cycles, for example `C → D → C` (cost 15) and `B → D → C → B` (cost 11).
-Cycles are allowed. `G` has an outgoing edge `G → F` but no incoming edge, so it is unreachable from
-`A` at every hop layer.
+Graph directed cycle'lar içerir; örneğin `C → D → C` (maliyet 15) ve `B → D → C → B` (maliyet 11).
+Cycle'lara izin verilir. `G`'nin dışarı çıkan `G → F` edge'i vardır ancak giren edge'i yoktur;
+dolayısıyla her hop katmanında `A`'dan erişilemez.
 
-### Input validation contract
+### Girdi doğrulama sözleşmesi
 
-| Input | Rule |
+| Girdi | Kural |
 |---|---|
-| Node records | Must be a non-empty list of dictionaries with the fields `node_id` and `node_name` |
-| Node IDs | Non-blank strings, unique and case-sensitive; never silently normalized |
-| Node names | Non-blank strings |
-| Edge records | Must be a list (an empty list is valid) of dictionaries with the fields `source`, `destination`, and `weight` |
-| Endpoints | Non-blank strings that reference existing nodes |
-| Weights | Integers; boolean and floating-point weights are rejected |
-| Weight sign | Non-negative only (see below) |
-| Duplicate directed edges | Rejected (a repeated `(source, destination)` pair) |
-| Self-loops | Rejected |
-| Opposite-direction edges | Allowed |
-| Source and target | Must be strings that identify existing vertices; unknown identifiers are rejected |
-| Hop budget `K` | An integer `>= 0`; `bool` and other types are rejected |
-| Unknown additional fields | May be ignored |
+| Düğüm kayıtları | `node_id` ve `node_name` alanlarını içeren sözlüklerden oluşan boş olmayan liste olmalıdır |
+| Düğüm kimlikleri | Boş veya yalnızca boşluk olmayan string'ler; benzersiz, büyük/küçük harfe duyarlı; sessizce normalize edilmez |
+| Düğüm adları | Boş veya yalnızca boşluk olmayan string'ler |
+| Edge kayıtları | `source`, `destination` ve `weight` alanlarını içeren sözlükler listesi olmalıdır (boş liste geçerlidir) |
+| Uçlar | Mevcut düğümlere referans veren boş veya yalnızca boşluk olmayan string'ler |
+| Ağırlıklar | Integer; boolean ve floating-point ağırlıklar reddedilir |
+| Ağırlık işareti | Yalnızca negatif olmayan (aşağıya bakın) |
+| Yinelenen directed edge'ler | Reddedilir (yinelenen `(source, destination)` çifti) |
+| Self-loop'lar | Reddedilir |
+| Ters yönlü edge'ler | İzin verilir |
+| Kaynak ve hedef | Mevcut vertex'leri tanımlayan string'ler olmalıdır; bilinmeyen kimlikler reddedilir |
+| Hop bütçesi `K` | `>= 0` integer; `bool` ve diğer tipler reddedilir |
+| Bilinmeyen ek alanlar | Yok sayılabilir |
 
-Invalid inputs raise `ValueError`, and original datasets remain unchanged.
+Geçersiz girdiler `ValueError` üretir; özgün veri kümeleri değişmeden kalır.
 
-**Non-negative domain.** Unlike LAB 06, this lab restricts the optimization domain to non-negative
-edge weights. Zero-weight edges and zero-weight cycles are valid. A finite-horizon dynamic program
-can mathematically support signed weights, because it never iterates beyond `K` layers and so has no
-negative-cycle problem. Signed-cost scenarios are **intentionally outside the scope** of this lab,
-and a negative weight is rejected with `ValueError`.
+**Negatif olmayan alan.** LAB 06'dan farklı olarak bu lab, optimizasyon alanını negatif olmayan
+edge ağırlıklarıyla sınırlar. Sıfır ağırlıklı edge ve cycle'lar geçerlidir. Finite-horizon dynamic program,
+`K` katmanın ötesine geçmediğinden ve negative-cycle sorunu yaşamadığından matematiksel olarak signed
+ağırlıkları destekleyebilir. Signed maliyet senaryoları bu lab'ın **kasıtlı olarak kapsamı dışındadır**;
+negatif ağırlık `ValueError` ile reddedilir.
 
-### Independent ground truth (baseline dataset)
+### Bağımsız ground truth (başlangıç veri kümesi)
 
-The table was derived by two separate calculations that agree: a layered recurrence in a scratchpad
-script, and an exhaustive enumeration of all walks of up to 5 hops from `A`.
+Tablo, uyuşan iki ayrı hesaplamadan türetilmiştir: çalışma betiğinde katmanlı recurrence
+ve `A`'dan en fazla 5 hop'lu tüm walk'ların exhaustive enumeration'ı.
 
-**Exact-hop table.** `dp[k][v]` is the minimum cost of reaching `v` from `A` using **exactly** `k`
-edges. `inf` means that no walk with exactly `k` edges exists.
+**Exact-hop tablosu.** `dp[k][v]`, `A`'dan `v`'ye **tam olarak** `k`
+edge kullanarak ulaşmanın minimum maliyetidir. `inf`, tam `k` edge'li walk bulunmadığını gösterir.
 
 | k | A | B | C | D | E | F | G |
 |---:|---:|---:|---:|---:|---:|---:|---:|
@@ -183,17 +183,17 @@ edges. `inf` means that no walk with exactly `k` edges exists.
 | 4 | inf | 19 | 13 | 25 | 8 | 13 | inf |
 | 5 | inf | 16 | 31 | 21 | 26 | 10 | inf |
 
-Reading the table:
+Tabloyu okuma:
 
-- `dp[1][A]` is `inf`: the table is **exact-hop**, so the base value `dp[0][A] = 0` is not carried
-  forward. `dp[1][D]` is `inf`: an in-place relaxation within one layer would wrongly give `D` a
-  value through `A → C → D`.
-- `dp[2][D] = 10` is the walk `A → B → D` (8 + 2). The cheaper `A → C → B → D` costs 7, but it
-  needs 3 hops, so it appears in `dp[3][D] = 7`.
-- Exact-hop walks may **repeat vertices**. For example, `dp[4][B] = 19` is the walk
-  `A → B → D → C → B` (8 + 2 + 6 + 3), which visits `B` twice.
+- `dp[1][A]`, `inf` olur: tablo **exact-hop** olduğundan `dp[0][A] = 0` base değeri
+  ileri taşınmaz. `dp[1][D]`, `inf` olur: tek katmanda in-place relaxation, yanlış biçimde
+  `A → C → D` üzerinden `D`'ye değer verir.
+- `dp[2][D] = 10`, `A → B → D` walk'ıdır (8 + 2). Daha ucuz `A → C → B → D` maliyeti 7'dir;
+  ancak 3 hop gerektirdiğinden `dp[3][D] = 7` içinde yer alır.
+- Exact-hop walk'ları **vertex tekrarlayabilir**. Örneğin `dp[4][B] = 19`, `B`'yi iki kez ziyaret eden
+  `A → B → D → C → B` walk'ıdır (8 + 2 + 6 + 3).
 
-**Layer-aware predecessors.** `predecessors[k][v]` is the vertex `u` of the state `(k − 1, u)`.
+**Katman bilgili predecessor'lar.** `predecessors[k][v]`, `(k − 1, u)` state'indeki `u` vertex'idir.
 
 | k | B | C | D | E | F |
 |---:|---|---|---|---|---|
@@ -203,11 +203,11 @@ Reading the table:
 | 4 | C | D | C | D | D |
 | 5 | C | D | B | D | E |
 
-`A` and `G` have no predecessor in any layer, and `—` marks an unreachable state.
+Hiçbir katmanda `A` ve `G` için predecessor yoktur; `—` erişilemeyen state'i gösterir.
 
-**At-most-K results for `A → F`.** The best target state is selected across layers 0 through `K`.
+**`A → F` için at-most-K sonuçları.** En iyi hedef state'i 0–`K` katmanları arasından seçilir.
 
-| K | Cost | Used hops | Selected route |
+| K | Maliyet | Kullanılan hop | Seçilen rota |
 |---:|---:|---:|---|
 | 0 | inf | None | `[]` |
 | 1 | inf | None | `[]` |
@@ -216,338 +216,339 @@ Reading the table:
 | 4 | 13 | 4 | `A → C → B → D → F` |
 | 5 | 10 | 5 | `A → C → B → D → E → F` |
 
-- The cost never increases when `K` grows, because a larger budget only adds options.
-- For `K = 3` the cheapest feasible route costs 16, which is 6 more than the unconstrained optimum.
-  The unconstrained optimum of LAB 06 is 10, and it needs 5 hops, so `K = 5` is the first budget
-  that reaches it. Larger budgets cannot improve it.
-- **`K = 4` has two optimal routes of cost 13 and 4 hops:** `A → C → B → D → F` and
-  `A → B → D → E → F`. The candidates for `dp[4][F]` are 31 through `C`, 13 through `D`, and 13
-  through `E`. In the canonical edge order the edge `D → F` comes before `E → F`, and strict
-  improvement keeps the first one, so the predecessor of `(4, F)` is `D`. The expected route is
-  therefore `A → C → B → D → F`. The other route is equally optimal but is not selected.
+- Daha büyük bütçe yalnızca seçenek eklediğinden `K` büyüdükçe maliyet artmaz.
+- `K = 3` için en ucuz uygulanabilir rota 16 maliyetlidir; kısıtsız optimumdan 6 fazladır.
+  LAB 06'nın kısıtsız optimumu 10'dur ve 5 hop gerektirir; dolayısıyla buna ulaşan ilk bütçe
+  `K = 5` olur. Daha büyük bütçeler iyileştiremez.
+- **`K = 4` için maliyeti 13 ve hop sayısı 4 olan iki optimal rota vardır:** `A → C → B → D → F` ve
+  `A → B → D → E → F`. `dp[4][F]` adayları `C` üzerinden 31, `D` üzerinden 13,
+  `E` üzerinden 13'tür. Canonical edge sırasında `D → F`, `E → F`'ten önce gelir; strict
+  improvement ilkini korur. Bu nedenle `(4, F)` predecessor'ı `D` olur; beklenen rota
+  `A → C → B → D → F`'dir. Diğeri eşit derecede optimaldir ancak seçilmez.
 
-Original datasets and stored baseline states must remain unchanged by every operation.
+Her işlemde özgün veri kümeleri ve saklanan başlangıç state'leri değişmeden kalmalıdır.
 
-## 6. Graph Modeling Contract
+## 6. Graph Modelleme Sözleşmesi
 
-A simple weighted directed graph with non-negative integer weights: no self-loops and no duplicate
-directed edges.
+Negatif olmayan integer ağırlıklı simple weighted directed graph: self-loop veya yinelenen
+directed edge yoktur.
 
-| Representation | Type | Purpose |
+| Gösterim | Tip | Amaç |
 |---|---|---|
-| Canonical edge list | `list[tuple[str, str, int]]` | Layer transitions; each tuple is `(source, destination, weight)` |
-| Vertex list | `list[str]` | Every vertex in sorted order, including isolated vertices and sinks |
+| Canonical edge list | `list[tuple[str, str, int]]` | Katman transition'ları; her tuple `(source, destination, weight)` biçimindedir |
+| Vertex listesi | `list[str]` | Isolated vertex ve sink'ler dahil sıralı her vertex |
 
-Requirements:
+Gereksinimler:
 
-- Vertices are sorted lexicographically, and canonical edges are sorted by source, then destination.
-- The vertex list includes **every** vertex, so isolated vertices and vertices without outgoing edges
-  receive a state in every layer.
-- Directed edge semantics are preserved.
-- The original node and edge records are not mutated.
-- Graph construction stays compact. It validates the records once and builds the two structures. The
-  complete structural validation infrastructure of LAB 06 is not reproduced.
+- Vertex'ler leksikografik, canonical edge'ler önce kaynağa sonra hedefe göre sıralanır.
+- Vertex listesi **her** vertex'i içerir; böylece isolated ve dışarı çıkan edge'i olmayan vertex'ler
+  her katmanda state alır.
+- Directed edge semantiği korunur.
+- Özgün düğüm ve edge kayıtları değiştirilmez.
+- Graph oluşturma kısa tutulur. Kayıtları bir kez doğrular ve iki yapıyı oluşturur. LAB 06'nın
+  kapsamlı yapısal doğrulama altyapısı yeniden üretilmez.
 
-**Why an edge list suits layered dynamic programming.** Every layer scans all edges once and writes
-the next layer, so a flat, ordered edge list makes the processing order explicit and reproducible.
-No adjacency mapping is needed.
+**Edge list neden katmanlı dynamic programming'e uygundur?** Her katman tüm edge'leri bir kez tarayıp
+sonraki katmanı yazar. Düz, sıralı edge list işleme sırasını açık ve tekrarlanabilir yapar.
+Adjacency eşlemesi gerekmez.
 
-## 7. Algorithm Selection
+## 7. Algoritma Seçimi
 
-### Why one distance per vertex is not enough
+### Vertex başına tek distance neden yetmez?
 
-Consider the two ways of reaching `D`:
+`D`'ye ulaşmanın iki yolunu düşünün:
 
-| Route to `D` | Cost | Hops used |
+| `D`'ye rota | Maliyet | Kullanılan hop |
 |---|---:|---:|
 | `A → B → D` | 10 | 2 |
 | `A → C → B → D` | 7 | 3 |
 
-Let `K = 3`. The cheaper route (cost 7) has already used all 3 hops, so it cannot continue with
-`D → F`. The more expensive route (cost 10) has one hop left and reaches `F` with
-`A → B → D → F` at cost 16. A table with a single value per vertex keeps only the cost 7, discards
-the state that is needed, and finds no feasible route through `D`.
+`K = 3` olsun. Daha ucuz rota (maliyet 7) üç hop'u da kullandığından `D → F` ile
+devam edemez. Daha pahalı rotanın (maliyet 10) bir hop'u kalmıştır; `F`'ye
+`A → B → D → F` üzerinden 16 maliyetle ulaşır. Vertex başına tek değer tutan tablo yalnızca 7'yi korur,
+gereken state'i atar ve `D` üzerinden uygulanabilir rota bulamaz.
 
-The cost alone does not describe a partial route: the number of hops already used decides what is
-still possible. **The state must contain both the vertex and the hops used.** This does not mean that
-Dijkstra's Algorithm is incapable of constrained problems in general. Vertex-only state is
-insufficient, while a suitable expanded-state algorithm can solve the problem. This lab uses
-**Dynamic Programming** over `(k, v)` states, because layers make the hop dimension explicit.
+Tek başına maliyet kısmi rotayı tanımlamaz: kullanılan hop sayısı hâlâ nelerin mümkün olduğunu
+belirler. **State hem vertex'i hem kullanılan hop'u içermelidir.** Bu, Dijkstra's Algorithm'in
+genel olarak kısıtlı problemleri çözemediği anlamına gelmez. Yalnızca vertex içeren state yetersizdir;
+uygun expanded-state algoritması problemi çözebilir. Bu lab, katmanlar hop boyutunu açık kıldığı
+için `(k, v)` state'leri üzerinde **Dynamic Programming** kullanır.
 
-The state graph is acyclic even though the original graph has cycles. Every transition moves from
-layer `k − 1` to layer `k`, so the layers give a natural processing order.
+Özgün graph cycle içerse de state graph'ı acyclic'tir. Her transition `k − 1` katmanından
+`k` katmanına ilerler; katmanlar doğal işleme sırası sağlar.
 
-### Exact-hop Dynamic Programming contract
+### Exact-hop Dynamic Programming sözleşmesi
 
-`dp[k][v]` is the minimum cost of reaching vertex `v` from the source `s` using **exactly** `k`
-edges.
+`dp[k][v]`, kaynak `s`'den `v` vertex'ine **tam olarak** `k`
+edge kullanarak ulaşmanın minimum maliyetidir.
 
-- Base case: `dp[0][s] = 0`, and `dp[0][v] = inf` for every other vertex.
-- Transition, for `k = 1, ..., K`:
+- Base case: `dp[0][s] = 0`; diğer her vertex için `dp[0][v] = inf`.
+- `k = 1, ..., K` için transition:
 
-  `dp[k][v] = min(dp[k − 1][u] + weight(u, v))` over all incoming edges `(u, v)` with a finite
-  `dp[k − 1][u]`.
+  Sonlu `dp[k − 1][u]` değerine sahip tüm gelen `(u, v)` edge'leri üzerinden
+  `dp[k][v] = min(dp[k − 1][u] + weight(u, v))`.
 
-  If no such edge exists, `dp[k][v] = inf`.
+  Böyle edge yoksa `dp[k][v] = inf`.
 
-Requirements:
+Gereksinimler:
 
-- Calculate layers 0 through `K`, which is `K + 1` layers.
-- Read transitions only from layer `k − 1`. Never relax within the same layer.
-- Initialize each new layer independently to `math.inf`.
-- Use exact integer arithmetic. Only unreachable states hold `math.inf`.
-- Use **strict improvement**: an equal candidate does not replace the stored value.
-- Iterate through the canonical edge list in order, so the **first** predecessor that reaches the
-  best value is kept on equal-cost transitions.
-- **Do not carry forward** `dp[k − 1][v]` into `dp[k][v]`. This is an exact-hop table, not an
-  at-most-hop table.
-- Retain the complete table of `K + 1` layers.
+- 0–`K` katmanlarını, yani `K + 1` katmanı hesaplayın.
+- Transition'ları yalnızca `k − 1` katmanından okuyun. Aynı katmanda relaxation yapmayın.
+- Her yeni katmanı bağımsız olarak `math.inf` ile başlatın.
+- Kesin integer aritmetiği kullanın. Yalnızca erişilemeyen state'ler `math.inf` tutar.
+- **Strict improvement** kullanın: eşit aday saklanan değeri değiştirmez.
+- Canonical edge list'i sırayla dolaşın; eşit maliyetli transition'larda en iyi değere ulaşan
+  **ilk** predecessor korunsun.
+- `dp[k − 1][v]` değerini `dp[k][v]` içine **taşımayın**. Bu exact-hop tablosudur;
+  at-most-hop tablosu değildir.
+- `K + 1` katmanın tüm tablosunu saklayın.
 
-### Layer-aware predecessor contract
+### Katman bilgili predecessor sözleşmesi
 
-- Conceptual state: `predecessors[k][v]`. For each successful transition into the state `(k, v)`,
-  store the previous vertex `u`. The predecessor **state** is implicitly `(k − 1, u)`.
-- Unreachable states, and every state in layer 0, have no predecessor (`None`).
-- Reconstruction starts at the selected state `(k, target)` and decreases the layer by **exactly one**
-  at every step until layer 0, which must hold the source. The collected route is reversed once.
-- A vertex-only predecessor mapping is not used, because one vertex can have a different predecessor
-  in every layer.
-- Defensive checks reject a malformed chain: a missing, non-string, or unknown predecessor, a
-  predecessor whose state is unreachable, and a first state that is not the source or whose base cost
-  is not 0. The layer decreases by exactly one per step, so every chain reaches layer 0 by
-  construction.
-- An exact-hop walk may repeat a vertex. A vertex that appears in more than one layer is **not** an
-  error, so repeated vertices must not be rejected.
-- The defensive checks do not prove optimality. The route cost is compared with the table value.
+- Kavramsal state: `predecessors[k][v]`. `(k, v)` state'ine her başarılı transition için
+  önceki vertex `u` saklanır. Predecessor **state'i** örtük olarak `(k − 1, u)` olur.
+- Erişilemeyen state'lerin ve katman 0'daki tüm state'lerin predecessor'ı yoktur (`None`).
+- Reconstruction seçilen `(k, target)` state'inden başlar; her adımda katmanı **tam bir** azaltarak
+  kaynağı içermesi gereken katman 0'a ulaşır. Toplanan rota bir kez ters çevrilir.
+- Her katmanda aynı vertex'in farklı predecessor'ı olabileceğinden yalnızca vertex içeren
+  predecessor eşlemesi kullanılmaz.
+- Savunmacı kontroller hatalı zinciri reddeder: eksik, string olmayan veya bilinmeyen predecessor;
+  state'i erişilemeyen predecessor; kaynak olmayan veya base maliyeti 0 olmayan ilk state.
+  Katman her adımda tam bir azaldığından her zincir yapısı gereği
+  katman 0'a ulaşır.
+- Exact-hop walk vertex tekrarlayabilir. Birden fazla katmanda görünen vertex **hata değildir**;
+  yinelenen vertex'ler reddedilmemelidir.
+- Savunmacı kontroller optimality kanıtlamaz. Rota maliyeti tablo değeriyle karşılaştırılır.
 
-### Final solution selection
+### Son çözümün seçilmesi
 
-The business constraint is **at most** `K` hops, so the answer combines layers 0 through `K`:
+İş kısıtı **en fazla** `K` hop olduğundan yanıt 0–`K` katmanlarını birleştirir:
 
-1. Select the target state with the **lowest total cost**.
-2. Among equal costs, select the **fewest used hops**.
-3. Within the selected layer, the predecessor is the deterministic one stored by the table.
+1. **En düşük toplam maliyete** sahip hedef state'ini seçin.
+2. Eşit maliyetlerde **en az kullanılan hop'u** seçin.
+3. Seçilen katman içinde predecessor, tabloda saklanan deterministik predecessor'dır.
 
-| Case | Cost | Selected hop count | Route |
+| Durum | Maliyet | Seçilen hop sayısı | Rota |
 |---|---|---|---|
-| Feasible target | Minimum over layers 0 through `K` | The smallest layer with that cost | The reconstructed route |
-| Infeasible target (`inf` in every layer) | `math.inf` | `None` | `[]` |
-| Source equals target | 0 | 0 | `[source]` |
+| Uygulanabilir hedef | 0–`K` katmanları üzerindeki minimum | Bu maliyete sahip en küçük katman | Yeniden oluşturulan rota |
+| Uygulanamaz hedef (her katmanda `inf`) | `math.inf` | `None` | `[]` |
+| Kaynak hedefe eşit | 0 | 0 | `[source]` |
 
-With non-negative weights and fewest-hop tie-breaking, the selected optimal route does not need to
-contain a cycle: removing a cycle never increases the cost and reduces the hop count. No separate
-simple-path restriction is imposed on the transitions.
+Negatif olmayan ağırlıklar ve en az hop tie-breaking kuralıyla seçilen optimal rotanın cycle
+içermesi gerekmez: cycle çıkarmak maliyeti artırmaz, hop sayısını azaltır. Transition'lara ayrı
+simple-path kısıtı uygulanmaz.
 
-### Edge case strategy
+### Edge case stratejisi
 
-Compact, parameterized deterministic fixtures will cover:
+Kısa, parametreli, deterministik fixture'lar şunları kapsayacaktır:
 
-- `K = 0`, a single vertex, and source equals target.
-- An unreachable target, and no feasible route under a small hop budget.
-- Zero-weight edges and zero-weight cycles.
-- Equal-cost alternatives with different hop counts, and with the same hop count.
-- Repeated vertices in exact-hop walks.
-- Input ordering independence.
-- Invalid hop budgets and invalid graph inputs.
-- Input mutation protection.
-- A fixture that **detects accidental same-layer relaxation**: on the chain `A → B → C` with
-  `K = 1`, `dp[1][C]` must be `inf`, while an in-place relaxation would give 2.
+- `K = 0`, tek vertex ve kaynak-hedef eşitliği.
+- Erişilemeyen hedef ve küçük hop bütçesinde uygulanabilir rota olmaması.
+- Sıfır ağırlıklı edge ve cycle'lar.
+- Farklı veya aynı hop sayısına sahip eşit maliyetli alternatifler.
+- Exact-hop walk'larında yinelenen vertex'ler.
+- Girdi sırasından bağımsızlık.
+- Geçersiz hop bütçeleri ve graph girdileri.
+- Girdi değişikliğine karşı koruma.
+- **Yanlışlıkla aynı katmanda relaxation yapıldığını tespit eden** fixture: `A → B → C` zincirinde
+  `K = 1` için `dp[1][C]`, `inf` olmalıdır; in-place relaxation ise 2 verir.
 
-The baseline table itself also detects a carried-forward base value (`dp[1][A]`) and same-layer
-relaxation (`dp[1][D]`).
+Başlangıç tablosu, ileri taşınan base değerini (`dp[1][A]`) ve aynı katmanda
+relaxation'ı (`dp[1][D]`) da tespit eder.
 
-### Independent reference validation strategy
+### Bağımsız referans doğrulama stratejisi
 
-An independent bounded enumeration validates the dynamic programming table on small inputs.
+Bağımsız bounded enumeration, dynamic programming tablosunu küçük girdilerde doğrular.
 
-- Build a separate representation directly from the raw records. Do not reuse the custom canonical
-  edge list or call the dynamic programming implementation.
-- Enumerate all **walks**, with repeated vertices allowed, of up to a small maximum hop budget.
-  Simple-path enumeration would miss the repeated-vertex states, so it is not used.
-- Record the independently calculated minimum cost of every exact-hop state `(k, v)`.
-- Compare **all** states of the table with the enumeration, not only the target cost.
-- Verify each reconstructed route independently: it starts at the source, ends at the target, every
-  consecutive pair is an existing directed edge, the number of edges equals the selected hop count,
-  the count does not exceed `K`, and the independently summed cost equals the table value.
-- Identical routes are **not** required when several optimal routes exist.
-- Reference functions must not call the dynamic programming implementation.
+- Doğrudan ham kayıtlardan ayrı gösterim oluşturun. Özel canonical edge list'i yeniden
+  kullanmayın veya dynamic programming uygulamasını çağırmayın.
+- Küçük maksimum hop bütçesine kadar, vertex tekrarına izin vererek tüm **walk'ları** listeleyin.
+  Simple-path enumeration, yinelenen vertex state'lerini kaçıracağından kullanılmaz.
+- Her exact-hop `(k, v)` state'inin bağımsız hesaplanan minimum maliyetini kaydedin.
+- Yalnızca hedef maliyetini değil, tablonun **tüm** state'lerini enumeration ile karşılaştırın.
+- Her yeniden oluşturulmuş rotayı bağımsız doğrulayın: kaynakta başlar, hedefte biter, her ardışık
+  çift mevcut directed edge'dir, edge sayısı seçilen hop sayısına eşittir, `K`'yı aşmaz
+  ve bağımsız toplanan maliyet tablo değerine eşittir.
+- Birden fazla optimal rota varsa aynı rotalar **gerekmez**.
+- Referans fonksiyonları dynamic programming uygulamasını çağırmamalıdır.
 
-The enumeration is a small-input correctness oracle, not a production routing algorithm. Its work
-can grow exponentially with the hop budget (up to roughly `d^K` walks for maximum out-degree `d`).
-Both implementations read the same raw records, so any shared structural validation is not
-independently verified by the reference. The notebook states which components are shared.
+Enumeration, küçük girdi doğruluk oracle'ıdır; production routing algoritması değildir. İşi
+hop bütçesiyle üstel büyüyebilir (maksimum out-degree `d` için yaklaşık `d^K` walk'a kadar).
+İki uygulama aynı ham kayıtları okuduğundan ortak yapısal doğrulama, referans tarafından
+bağımsız doğrulanmaz. Notebook hangi bileşenlerin ortak olduğunu belirtir.
 
-### Complexity contract
+### Karmaşıklık sözleşmesi
 
-Notation: `V` is the number of vertices, `E` the number of directed edges, `K` the maximum hop
-budget, `L` the number of edges of a reconstructed walk (`L ≤ K`), and `Δ` the maximum out-degree.
-The bounds assume expected constant-time hashing, constant-cost identifier comparison, and
-constant-cost integer arithmetic.
+Gösterim: `V` vertex sayısı, `E` directed edge sayısı, `K` maksimum hop bütçesi,
+`L` yeniden oluşturulmuş walk'ın edge sayısı (`L ≤ K`) ve `Δ` maksimum out-degree'dir.
+Sınırlar, hashing'in beklenen sabit zamanda, kimlik karşılaştırması ve integer aritmetiğinin
+sabit maliyetle çalıştığını varsayar.
 
-| Component | Time | Space |
+| Bileşen | Zaman | Alan |
 |---|---|---|
-| Input validation and graph construction | Expected O(V + E) | O(V + E) |
-| Vertex sorting and canonical edge sorting | O(V log V + E log E) | — |
-| DP initialization | O((K + 1)V) | O((K + 1)V) |
-| State transitions | O(KE) | — |
-| Complete DP, including predecessors | O((K + 1)V + KE) | O((K + 1)V) |
-| Best target state selection | O(K + 1) | O(1) |
-| Layer-aware path reconstruction | O(L + 1) | O(L + 1) output |
-| Walk cost validation (a vertex set and an edge lookup are built per call) | O(V + E + L) | O(V + E) |
-| Selection and reconstruction for all budgets 0 through K, from one table | O((K + 1)²) | O(K + 1) per route |
-| Walk cost validation for all budgets 0 through K | O((K + 1)(V + E) + (K + 1)²) | O(V + E) |
-| Independent reference enumeration (not part of the routing code) | O(V + E + (K + 1)V) setup, at most Σ Δ^i walk prefixes for i = 0..K | Reference table plus an explicit stack of at most KΔ + 1 entries |
+| Girdi doğrulama ve graph oluşturma | Beklenen O(V + E) | O(V + E) |
+| Vertex ve canonical edge sıralama | O(V log V + E log E) | — |
+| DP başlatma | O((K + 1)V) | O((K + 1)V) |
+| State transition'ları | O(KE) | — |
+| Predecessor'lar dahil tüm DP | O((K + 1)V + KE) | O((K + 1)V) |
+| En iyi hedef state'ini seçme | O(K + 1) | O(1) |
+| Katman bilgili path reconstruction | O(L + 1) | O(L + 1) çıktı |
+| Walk maliyeti doğrulaması (her çağrıda vertex kümesi ve edge lookup oluşturulur) | O(V + E + L) | O(V + E) |
+| Tek tablodan 0–K bütçelerinin tümü için seçim ve reconstruction | O((K + 1)²) | Rota başına O(K + 1) |
+| 0–K bütçelerinin tümü için walk maliyeti doğrulaması | O((K + 1)(V + E) + (K + 1)²) | O(V + E) |
+| Bağımsız referans enumeration (routing kodunun parçası değildir) | O(V + E + (K + 1)V) kurulum, i = 0..K için en fazla Σ Δ^i walk prefix'i | Referans tablosu ve en fazla KΔ + 1 girdili açık stack |
 
-Notes:
+Notlar:
 
-- The table holds `K + 1` layers of `V` states, and the predecessors have the same shape, so the
-  complete implementation needs `O((K + 1)V)` storage. It does **not** need only `O(V)`. A rolling
-  array would reduce the distance storage but would lose the predecessors, and it is outside this
-  lab.
-- Each of the `K` transition layers scans all `E` edges once, so the transitions cost `O(KE)`.
-- `K = 0`: no transition runs, and the cost is the `O(V)` initialization plus constant selection
-  work. `E = 0`: every transition layer is empty, so the cost is `O((K + 1)V)`. A single vertex has
-  `E = 0`.
-- Input validation, deterministic ordering, and independent route cost validation are accounted for
-  separately, as in the table.
-- For a simple graph `E ≤ V(V − 1)`, so `O(E log E) = O(E log V)` for `V ≥ 2`.
-- The sensitivity experiment computes one table and does not repeat the dynamic program for smaller
-  budgets, but it is not an `O(K + 1)` computation: every budget repeats selection, reconstruction,
-  and walk cost validation.
-- The reference enumeration grows exponentially in `K` when `Δ > 1`. For `Δ ≤ 1` it expands `O(K + 1)`
-  prefixes, and for `Δ = 0` only the source. The number of expanded prefixes is not the stack size.
-- The notebook assertions and the chart are not part of any bound. No empirical performance or
-  memory benchmark is performed.
+- Tablo `V` state içeren `K + 1` katman tutar; predecessor'lar aynı şekildedir. Tüm uygulama
+  `O((K + 1)V)` depolama gerektirir. Yalnızca `O(V)` **gerektirmez**. Rolling array
+  distance depolamasını azaltır ancak predecessor'ları kaybettirir; bu lab'ın
+  kapsamı dışındadır.
+- `K` transition katmanının her biri tüm `E` edge'i bir kez tarar; transition maliyeti `O(KE)` olur.
+- `K = 0`: transition çalışmaz; maliyet `O(V)` başlatma ve sabit seçim
+  işidir. `E = 0`: her transition katmanı boştur; maliyet `O((K + 1)V)` olur. Tek vertex için
+  `E = 0` geçerlidir.
+- Girdi doğrulama, deterministik sıralama ve bağımsız rota maliyeti doğrulaması tabloda olduğu
+  gibi ayrı hesaplanır.
+- Simple graph için `E ≤ V(V − 1)`; dolayısıyla `V ≥ 2` için `O(E log E) = O(E log V)` olur.
+- Duyarlılık deneyi tek tablo hesaplar ve küçük bütçeler için dynamic program'ı tekrarlamaz;
+  ancak `O(K + 1)` hesaplama değildir: her bütçe seçim, reconstruction ve
+  walk maliyeti doğrulamasını tekrarlar.
+- Referans enumeration `Δ > 1` iken `K` ile üstel büyür. `Δ ≤ 1` için `O(K + 1)`
+  prefix, `Δ = 0` için yalnızca kaynağı genişletir. Genişletilen prefix sayısı stack boyutu değildir.
+- Notebook assertion'ları ve grafik hiçbir sınıra dahil değildir. Ampirik performans veya
+  bellek benchmark'ı yapılmaz.
 
-## 8. Notebook Structure
+## 8. Notebook Yapısı
 
-| Section | Topic |
+| Bölüm | Konu |
 |---|---|
-| 00 | Learning Objectives & Business Problem |
-| 01 | Synthetic Payment Network Dataset |
-| 02 | Constrained Optimization & State Modeling |
+| 00 | Öğrenme Hedefleri ve İş Problemi |
+| 01 | Sentetik Ödeme Ağı Veri Kümesi |
+| 02 | Constrained Optimization ve State Modelleme |
 | 03 | Exact-Hop Dynamic Programming |
-| 04 | State-Based Path Reconstruction |
-| 05 | Hop Constraint Sensitivity & Visualization |
-| 06 | Independent Correctness Validation |
-| 07 | Complexity Analysis |
-| 08 | Engineering Decision |
+| 04 | State Tabanlı Path Reconstruction |
+| 05 | Hop Kısıtı Duyarlılığı ve Görselleştirme |
+| 06 | Bağımsız Doğruluk Doğrulaması |
+| 07 | Karmaşıklık Analizi |
+| 08 | Mühendislik Kararı |
 
-Notebook path: `labs/lab07/lab07_constrained_payment_routing.ipynb`.
+Notebook yolu: `labs/lab07/lab07_constrained_payment_routing.ipynb`.
 
-Target size: 30 cells in total, about 15 Markdown and 15 code cells, with **35 cells as the maximum**.
-The notebook contains three short student exercises and one static visualization of how the hop
-budget changes the optimal cost. It must read as a completed classroom deliverable and must **not**
-contain development-stage language.
+Hedef boyut: yaklaşık 15 Markdown ve 15 kod hücresi olmak üzere toplam 30 hücre; **üst sınır 35 hücre**.
+Notebook üç kısa öğrenci alıştırması ve hop bütçesinin optimal maliyeti nasıl değiştirdiğini gösteren
+bir statik görselleştirme içerir. Tamamlanmış sınıf materyali olarak sunulmalı; geliştirme aşaması
+ifadeleri **içermemelidir**.
 
-**Code budget.**
+**Kod bütçesi.**
 
-- Initial planning target: 450–550 code lines in total, with an original planning upper limit of 600
-  lines.
-- Approved revised planning upper limit: 650 lines.
-- Final measured count: **609 physical code lines** (comments and blank lines included) in 15 code
-  cells. The initial 450–550 target was **not** achieved, and the original 600-line limit was exceeded
-  under approved budget exceptions.
-- Approved exceptions: the dataset, validation, and fixture cells of Section 01 and Section 02 use 263
-  lines, including one 103-line fixture cell, which is the only code cell above 80 lines. The
-  reconstruction and sensitivity cells of Sections 04 and 05 use an approved allocation of 130 lines.
-- Lines per part: 263 (Sections 01–02), 90 (Section 03), 130 (Sections 04–05), 93 (Section 06), and
-  33 (Section 08).
-- Prefer code cells under 60 lines, and report any code cell above 80 lines.
-- Keep the main dynamic programming implementation compact, use concise parameterized fixtures, and
-  do not repeat validation infrastructure.
-- Readability takes priority over meeting a line limit. Compressed formatting is not an acceptable
-  way to reach the budget, and any necessary budget exception is reported before implementation.
+- İlk planlama hedefi: toplam 450–550 kod satırı; özgün planlama üst sınırı 600
+  satır.
+- Onaylı revize planlama üst sınırı: 650 satır.
+- Son ölçülen sayı: 15 kod hücresinde **609 fiziksel kod satırı** (yorum ve boş satırlar dahil).
+  İlk 450–550 hedefine **ulaşılamadı**; özgün 600 satır sınırı onaylı bütçe
+  istisnaları kapsamında aşıldı.
+- Onaylı istisnalar: Bölüm 01 ve 02'deki veri kümesi, doğrulama ve fixture hücreleri 263
+  satır kullanır; bunlara 80 satırı aşan tek kod hücresi olan 103 satırlık fixture hücresi dahildir.
+  Bölüm 04 ve 05'in reconstruction ve duyarlılık hücreleri onaylı 130 satır tahsisini kullanır.
+- Kısım başına satırlar: 263 (Bölüm 01–02), 90 (Bölüm 03), 130 (Bölüm 04–05), 93 (Bölüm 06) ve
+  33 (Bölüm 08).
+- 60 satırın altındaki kod hücrelerini tercih edin; 80 satırı aşanları raporlayın.
+- Ana dynamic programming uygulamasını kısa tutun, özlü parametreli fixture'lar kullanın ve
+  doğrulama altyapısını tekrarlamayın.
+- Okunabilirlik, satır sınırından önceliklidir. Bütçeye ulaşmak için sıkıştırılmış biçimlendirme
+  kabul edilmez; gereken bütçe istisnası uygulamadan önce raporlanır.
 
-### Running the notebook
+### Notebook'u çalıştırma
 
-Run it from the repository root with the project environment installed (`uv sync`):
+Proje ortamı kurulduktan sonra (`uv sync`) depo kökünden çalıştırın:
 
 ```text
 uv run jupyter lab labs/lab07/lab07_constrained_payment_routing.ipynb
 ```
 
-Run the cells from top to bottom ("Restart & Run All"); later cells reuse earlier variables. The
-committed notebook keeps its outputs cleared.
+Hücreleri yukarıdan aşağıya çalıştırın ("Restart & Run All"); sonraki hücreler önceki değişkenleri yeniden kullanır.
+Commit edilen notebook'un çıktıları temizlenmiş olarak tutulur.
 
-## 9. Scope Constraints
+## 9. Kapsam Kısıtları
 
-- ~30-minute guided implementation, led by the instructor, with a 40-minute planning upper limit
-  (target durations only; not verified).
-- Participants are not expected to write all code from scratch.
-- Small static synthetic dataset (7 nodes, 12 edges), plus tiny fixtures for edge cases.
-- Three short student exercises and one static visualization.
-- Basic assertion-based correctness validation and concise complexity analysis.
-- Independent execution from a clean kernel; no dependency on previous LABs.
-- No new dependencies, and no new architecture, design patterns, or class hierarchies.
-- A single constraint, the hop budget. Multi-constraint routing is reserved for LAB 08.
+- Eğitmen eşliğinde ~30 dakikalık yönlendirmeli uygulama; planlama üst sınırı 40 dakika
+  (yalnızca hedef süreler; doğrulanmadı).
+- Katılımcıların tüm kodu sıfırdan yazması beklenmez.
+- Küçük, statik, sentetik veri kümesi (7 düğüm, 12 edge) ve edge case'ler için küçük fixture'lar.
+- Üç kısa öğrenci alıştırması ve bir statik görselleştirme.
+- Assertion tabanlı temel doğruluk doğrulaması ve kısa karmaşıklık analizi.
+- Temiz kernel'den bağımsız çalıştırma; önceki LAB'lara bağımlılık yoktur.
+- Yeni bağımlılık, mimari, design pattern veya sınıf hiyerarşisi yoktur.
+- Tek kısıt hop bütçesidir. Multi-constraint routing LAB 08'e ayrılmıştır.
 
-## 10. Out of Scope
+## 10. Kapsam Dışı
 
-- Real customer or bank transaction data
-- Actual payment execution
-- Signed edge-weight scenarios
-- Negative-cycle analysis
-- Reimplementation of Dijkstra's Algorithm or Bellman-Ford
+- Gerçek müşteri veya banka işlem verileri
+- Gerçek ödeme gerçekleştirme
+- Signed edge-weight senaryoları
+- Negative-cycle analizi
+- Dijkstra's Algorithm veya Bellman-Ford'u yeniden uygulama
 - Multi-constraint routing (LAB 08)
-- Liquidity and capacity constraints
+- Likidite ve kapasite kısıtları
 - Multi-objective optimization
 - Minimum-cost flow
 - K-shortest paths
-- Rolling array optimization
-- Dynamic shortest path maintenance
-- Production-scale performance or memory benchmarking
-- API or database integration
-- New dependencies
+- Rolling array optimizasyonu
+- Dynamic shortest path bakımı
+- Production ölçeğinde performans veya bellek benchmark'ı
+- API veya veritabanı entegrasyonu
+- Yeni bağımlılıklar
 
-## 11. Acceptance Criteria
+## 11. Kabul Kriterleri
 
-Finite integer costs are compared exactly. Unreachable states use `math.inf` consistently. No
-criterion is marked as passed before the implementation and its validation exist.
+Sonlu integer maliyetler tam eşitlikle karşılaştırılır. Erişilemeyen state'ler tutarlı biçimde `math.inf` kullanır.
+Uygulama ve doğrulaması mevcut olmadan hiçbir kriter başarılı olarak işaretlenmez.
 
-| # | Criterion | Validation method |
+| # | Kriter | Doğrulama yöntemi |
 |---|---|---|
-| AC-1 | Invalid graph inputs and invalid hop budgets raise `ValueError` | Assert `ValueError` for non-list input, non-dictionary records, missing fields, duplicate, blank, or non-string IDs and names, unknown endpoints, boolean, floating-point, or negative weights, duplicate directed edges, self-loops, an empty node dataset, unknown source or target, and a negative, boolean, or non-integer `K` |
-| AC-2 | The synthetic graph matches the independent structural ground truth | Assert 7 vertices, 12 directed edges, total weight 63, source `A`, target `F`, default `K = 3`, and the unreachable vertex `G` |
-| AC-3 | The deterministic canonical representation preserves all vertices and edges | Assert sorted vertices, sorted canonical edges, all seven vertices present, all twelve edges present, and the same result for reordered records |
-| AC-4 | Layer zero matches the exact-hop base case | Assert `dp[0][A] = 0` and `inf` for every other vertex |
-| AC-5 | State transitions read only the preceding layer | Assert the chain fixture (`dp[1][C] = inf` for `A → B → C`), `dp[1][A] = inf`, and `dp[1][D] = inf` |
-| AC-6 | The complete baseline exact-hop table matches the independent ground truth | Exact comparison of layers 0 through 5 with the table in Section 5, for all seven vertices |
-| AC-7 | At-most-hop target solutions match the expected results for `K = 0` through `5` | Exact comparison of cost, used hops, and route with the table in Section 5 |
-| AC-8 | Reconstructed routes are feasible, satisfy the hop budget, and match the optimal cost | Assert the start and end vertices, existing directed edges, edge count equal to the selected hops and at most `K`, and an independently summed cost equal to the table value |
-| AC-9 | Infeasible targets and source-equals-target cases are handled correctly | Assert cost `math.inf`, hops `None`, and `[]` for `K = 0, 1` and for `G`; assert cost 0, hops 0, and `[source]` for the source |
-| AC-10 | Equal-cost transitions and the final selection follow the approved tie-breaking contract | Assert predecessor `D` for the state `(4, F)`, the route `A → C → B → D → F` for `K = 4`, and the fewest-hop choice on fixtures with equal-cost alternatives |
-| AC-11 | Cycles, zero-weight edges, and repeated-vertex exact-hop states are handled correctly | Assert the walk `A → B → D → C → B` for the state `(4, B)`, and zero-weight edge and cycle fixtures against the enumeration |
-| AC-12 | Independent bounded enumeration confirms the state correctness and route feasibility | Compare every state of the table with the independent walk enumeration on the baseline and on the fixtures |
-| AC-13 | Original inputs and stored baseline states remain unchanged | Compare deep copies before and after every operation |
-| AC-14 | The notebook executes successfully from a clean kernel independently of previous LABs | Clean-kernel execution with `jupyter nbconvert --execute` |
-| AC-15 | The notebook satisfies the approved instructional scope and cell budget | Cell counts within the Section 8 targets, code lines within the budget, and no Section 10 items present |
+| AC-1 | Geçersiz graph girdileri ve hop bütçeleri `ValueError` üretir | Liste olmayan girdi, sözlük olmayan kayıt, eksik alan, yinelenen, boş veya string olmayan kimlik/ad, bilinmeyen uç, boolean, floating-point veya negatif ağırlık, yinelenen directed edge, self-loop, boş düğüm veri kümesi, bilinmeyen kaynak/hedef ve negatif, boolean veya integer olmayan `K` için `ValueError` assertion'ı |
+| AC-2 | Sentetik graph bağımsız yapısal ground truth ile eşleşir | 7 vertex, 12 directed edge, toplam ağırlık 63, kaynak `A`, hedef `F`, varsayılan `K = 3` ve erişilemeyen `G` vertex'i için assertion |
+| AC-3 | Deterministik canonical gösterim tüm vertex ve edge'leri korur | Sıralı vertex ve canonical edge, yedi vertex'in ve on iki edge'in tümünün bulunması ve yeniden sıralanmış kayıtlarda aynı sonuç için assertion |
+| AC-4 | Katman sıfır exact-hop base case ile eşleşir | `dp[0][A] = 0` ve diğer her vertex için `inf` assertion'ı |
+| AC-5 | State transition'ları yalnızca önceki katmanı okur | Zincir fixture'ı (`A → B → C` için `dp[1][C] = inf`), `dp[1][A] = inf` ve `dp[1][D] = inf` assertion'ı |
+| AC-6 | Tüm başlangıç exact-hop tablosu bağımsız ground truth ile eşleşir | Yedi vertex'in tamamı için 0–5 katmanlarını Bölüm 5 tablosuyla tam eşitlik karşılaştırması |
+| AC-7 | At-most-hop hedef çözümleri `K = 0`–`5` için beklenen sonuçlarla eşleşir | Maliyet, kullanılan hop ve rotayı Bölüm 5 tablosuyla tam eşitlik karşılaştırması |
+| AC-8 | Yeniden oluşturulan rotalar uygulanabilirdir, hop bütçesine uyar ve optimal maliyetle eşleşir | Başlangıç/bitiş vertex'leri, mevcut directed edge'ler, seçilen hop'a eşit ve en fazla `K` olan edge sayısı, tablo değerine eşit bağımsız toplanmış maliyet için assertion |
+| AC-9 | Uygulanamaz hedefler ve kaynak-hedef eşitliği doğru ele alınır | `K = 0, 1` ve `G` için maliyet `math.inf`, hop `None`, rota `[]`; kaynak için maliyet 0, hop 0, rota `[source]` assertion'ı |
+| AC-10 | Eşit maliyetli transition'lar ve son seçim onaylı tie-breaking sözleşmesine uyar | `(4, F)` state'i için predecessor `D`, `K = 4` için `A → C → B → D → F` rotası ve eşit maliyetli alternatif fixture'larında en az hop seçimi için assertion |
+| AC-11 | Cycle, sıfır ağırlıklı edge ve yinelenen vertex içeren exact-hop state'leri doğru ele alınır | `(4, B)` state'i için `A → B → D → C → B` walk'ı; sıfır ağırlıklı edge ve cycle fixture'larını enumeration'a karşı assertion |
+| AC-12 | Bağımsız bounded enumeration, state doğruluğunu ve rota uygunluğunu doğrular | Başlangıçta ve fixture'larda her tablo state'ini bağımsız walk enumeration ile karşılaştırma |
+| AC-13 | Özgün girdiler ve saklanan başlangıç state'leri değişmeden kalır | Her işlem öncesi ve sonrası deep copy'leri karşılaştırma |
+| AC-14 | Notebook, önceki LAB'lardan bağımsız olarak temiz kernel'den başarıyla çalışır | `jupyter nbconvert --execute` ile temiz kernel çalıştırması |
+| AC-15 | Notebook onaylı eğitim kapsamına ve hücre bütçesine uyar | Hücre sayıları Bölüm 8 hedefleri, kod satırları bütçe içinde; Bölüm 10 öğeleri yok |
 
-## 12. Development Roadmap
+## 12. Geliştirme Yol Haritası
 
-| Stage | Description | Status |
+| Aşama | Açıklama | Durum |
 |---|---|---|
-| Stage 01 | Business Problem & Scope | Completed |
-| Stage 02 | Synthetic Dataset & State Modeling | Completed |
-| Stage 03 | Exact-Hop Dynamic Programming | Completed |
-| Stage 04 | Path Reconstruction & Hop Sensitivity | Completed |
-| Stage 05 | Correctness Testing & Complexity | Completed |
-| Stage 06 | Engineering Decision & Validation | Completed |
+| Aşama 01 | İş Problemi ve Kapsam | Tamamlandı |
+| Aşama 02 | Sentetik Veri Kümesi ve State Modelleme | Tamamlandı |
+| Aşama 03 | Exact-Hop Dynamic Programming | Tamamlandı |
+| Aşama 04 | Path Reconstruction ve Hop Duyarlılığı | Tamamlandı |
+| Aşama 05 | Doğruluk Testleri ve Karmaşıklık | Tamamlandı |
+| Aşama 06 | Mühendislik Kararı ve Doğrulama | Tamamlandı |
 
-Each stage requires approval before the next begins.
+Her aşama, bir sonraki başlamadan önce onay gerektirir.
 
-## 13. Expected Learning Outcomes
+## 13. Beklenen Öğrenme Kazanımları
 
-Participants will be able to:
+Katılımcılar:
 
-- Explain why a hop budget needs an expanded state instead of one distance per vertex.
-- Write and trace the exact-hop recurrence, including its base case and strict improvement.
-- Explain why the table reads only the previous layer and does not carry values forward.
-- Reconstruct a route through layer-aware predecessors and verify its edge count and cost.
-- Select the best target state across layers, and represent an infeasible target with `math.inf`,
-  `None`, and an empty route.
-- Explain why exact-hop walks may repeat vertices and why the selected optimal route need not.
-- Predict how the optimal cost changes as the hop budget grows.
-- Verify a dynamic programming table with an independent bounded enumeration.
-- State the complexity of each phase, including the `O((K + 1)V)` storage of the complete table.
-- Treat the results as synthetic educational values, not real transfer fees.
+- Hop bütçesinin vertex başına tek distance yerine neden expanded state gerektirdiğini açıklayabilir.
+- Base case ve strict improvement dahil exact-hop recurrence yazıp izleyebilir.
+- Tablonun neden yalnızca önceki katmanı okuduğunu ve değerleri ileri taşımadığını açıklayabilir.
+- Katman bilgili predecessor'larla rota oluşturup edge sayısı ve maliyetini doğrulayabilir.
+- Katmanlar arasından en iyi hedef state'ini seçebilir; uygulanamaz hedefi `math.inf`,
+  `None` ve boş rotayla temsil edebilir.
+- Exact-hop walk'larının vertex tekrarlayabilmesini ve seçilen optimal rotanın buna neden gerek duymadığını açıklayabilir.
+- Hop bütçesi büyüdükçe optimal maliyetin nasıl değiştiğini tahmin edebilir.
+- Dynamic programming tablosunu bağımsız bounded enumeration ile doğrulayabilir.
+- Tam tablonun `O((K + 1)V)` depolaması dahil her aşamanın karmaşıklığını belirtebilir.
+- Sonuçları gerçek transfer ücretleri olarak değil, sentetik eğitim değerleri olarak değerlendirebilir.
+
