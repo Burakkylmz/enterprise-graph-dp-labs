@@ -1,95 +1,95 @@
-# LAB 06 — Payment Routing Optimization
+# LAB 06 — Payment Routing Optimizasyonu
 
-## 1. Overview
+## 1. Genel Bakış
 
-| Item | Value |
+| Öğe | Değer |
 |---|---|
 | Lab | 06 |
-| Title | Payment Routing Optimization |
-| Session | Day 02 — Session 06 |
-| Topic | Single-Source Shortest Paths: Dijkstra, Bellman-Ford, and Negative Cycles |
-| Language | Python 3.12 |
-| Format | Jupyter Notebook, instructor-led |
+| Başlık | Payment Routing Optimizasyonu |
+| Oturum | Gün 02 — Oturum 06 |
+| Konu | Single-Source Shortest Paths: Dijkstra, Bellman-Ford ve Negative Cycle'lar |
+| Dil | Python 3.12 |
+| Biçim | Jupyter Notebook, eğitmen eşliğinde |
 | Notebook | `labs/lab06/lab06_payment_routing_optimization.ipynb` |
-| Target Hands-on Duration | ~30 minutes (inside a 90-minute session); an unverified planning target, not yet validated in a real classroom |
-| Data | Fully synthetic |
+| Hedef Uygulama Süresi | ~30 dakika (90 dakikalık bir oturum içinde); doğrulanmamış planlama hedefidir, gerçek bir sınıfta henüz doğrulanmadı |
+| Veri | Tamamen sentetik |
 
-This lab finds minimum-total-cost routes through a small interbank payment network modeled as a
-weighted directed graph. Participants implement Dijkstra's Algorithm and Bellman-Ford, reconstruct
-routes from predecessor mappings, and learn when negative edge weights and negative cycles change
-which algorithm can be used.
+Bu lab, weighted directed graph olarak modellenmiş küçük bir bankalar arası ödeme ağında
+toplam maliyeti en düşük rotaları bulur. Katılımcılar Dijkstra's Algorithm ve Bellman-Ford'u uygular,
+predecessor eşlemelerinden rotaları yeniden oluşturur; negative edge weight ve negative cycle'ların
+kullanılabilecek algoritmayı hangi durumlarda değiştirdiğini öğrenir.
 
-The lab is independent of LAB 01 through LAB 05. It is a mathematical shortest path exercise, not a
-production payment routing engine.
+Lab, LAB 01–LAB 05'ten bağımsızdır. Matematiksel bir shortest path alıştırmasıdır;
+production payment routing motoru değildir.
 
-## 2. Business Problem
+## 2. İş Problemi
 
-An originating bank must send a payment to a beneficiary bank through a network of correspondent
-banks, payment hubs, clearing banks, and settlement providers. Every directed hop has a synthetic
-integer routing cost. The objective is to find a **minimum-total-cost route** from the originating
-bank to the beneficiary bank.
+Gönderen banka; muhabir bankalar, ödeme merkezleri, takas bankaları ve mutabakat sağlayıcılarından
+oluşan ağ üzerinden alıcı bankaya ödeme göndermelidir. Her directed hop'un sentetik
+integer routing maliyeti vardır. Amaç, gönderen bankadan alıcı bankaya
+**toplam maliyeti en düşük rotayı** bulmaktır.
 
-The lab answers the following questions:
+Lab şu soruları yanıtlar:
 
-- What is the minimum-cost payment route?
-- Is the minimum-hop route always the minimum-cost route?
-- How do edge cost changes affect the selected route?
-- Which shortest path algorithm supports negative edge weights?
-- How should unreachable destinations be represented?
-- Why do reachable negative cycles invalidate a finite shortest-walk solution?
+- Minimum maliyetli ödeme rotası nedir?
+- Minimum hop içeren rota her zaman minimum maliyetli rota mıdır?
+- Edge maliyetindeki değişiklikler seçilen rotayı nasıl etkiler?
+- Hangi shortest path algoritması negative edge weight destekler?
+- Erişilemeyen hedefler nasıl temsil edilmelidir?
+- Erişilebilir negative cycle'lar sonlu bir shortest-walk çözümünü neden geçersiz kılar?
 
-### Cost model
+### Maliyet modeli
 
-Net routing cost = normalized base cost − synthetic incentive.
+Net routing maliyeti = normalize edilmiş temel maliyet − sentetik teşvik.
 
-All weights are **synthetic integer cost scores**. They do not represent real transfer fees or
-currency amounts. A negative weight means that the synthetic incentive exceeds the normalized base
-cost of that hop.
+Tüm ağırlıklar **sentetik integer maliyet skorlarıdır**. Gerçek transfer ücretlerini veya
+para tutarlarını temsil etmez. Negatif ağırlık, sentetik teşvikin o hop'un normalize edilmiş
+temel maliyetini aştığı anlamına gelir.
 
-### Assumptions
+### Varsayımlar
 
-- Edge costs are additive.
-- Edge costs are independent of the selected path.
-- Edge costs are fixed during each algorithm execution.
-- There are no capacity, maximum-hop, or liquidity constraints.
-- No payment is executed.
+- Edge maliyetleri toplanabilirdir.
+- Edge maliyetleri seçilen path'ten bağımsızdır.
+- Edge maliyetleri her algoritma çalıştırması boyunca sabittir.
+- Kapasite, maksimum hop veya likidite kısıtları yoktur.
+- Ödeme gerçekleştirilmez.
 
-This is a **mathematical shortest path problem**, not a production payment routing engine.
+Bu, **matematiksel bir shortest path problemidir**; production payment routing motoru değildir.
 
-## 3. Learning Objectives
+## 3. Öğrenme Hedefleri
 
-After this lab, participants can:
+Bu lab sonrasında katılımcılar:
 
-- Model a payment network as a weighted directed graph with adjacency and edge-list representations.
-- Separate structural input validation from algorithm-specific weight validation.
-- Explain edge relaxation, distance and predecessor state, and strict improvement.
-- Implement heap-based Dijkstra with lazy deletion and explain why it requires non-negative weights.
-- Implement iterative Bellman-Ford with early termination and a final negative-cycle detection pass.
-- Distinguish minimum hop count from minimum weighted path cost.
-- Represent unreachable vertices consistently with `math.inf`.
-- Reconstruct and verify a route from a predecessor mapping.
-- Explain why a reachable negative cycle makes finite shortest distances undefined.
-- State the time and space complexity of each phase.
-- Make a workload-based engineering decision between the two algorithms.
+- Ödeme ağını adjacency ve edge-list gösterimleriyle weighted directed graph olarak modelleyebilir.
+- Yapısal girdi doğrulamasını algoritmaya özgü ağırlık doğrulamasından ayırabilir.
+- Edge relaxation, distance ve predecessor state ile strict improvement kavramlarını açıklayabilir.
+- Lazy deletion kullanan heap tabanlı Dijkstra uygulayıp neden negatif olmayan ağırlıklar gerektirdiğini açıklayabilir.
+- Early termination ve son negative-cycle detection geçişi içeren iterative Bellman-Ford uygulayabilir.
+- Minimum hop sayısıyla minimum weighted path maliyetini ayırt edebilir.
+- Erişilemeyen vertex'leri tutarlı biçimde `math.inf` ile temsil edebilir.
+- Predecessor eşlemesinden rota oluşturup doğrulayabilir.
+- Erişilebilir negative cycle'ın sonlu shortest distance değerlerini neden tanımsız yaptığını açıklayabilir.
+- Her aşamanın zaman ve alan karmaşıklığını belirtebilir.
+- İki algoritma arasında iş yüküne dayalı mühendislik kararı verebilir.
 
-## 4. Prerequisites
+## 4. Ön Koşullar
 
-- Python basics: functions, lists, dictionaries, sets, tuples.
-- Graph vocabulary from LAB 02 (vertex, directed edge, adjacency list, reachability, and
-  breadth-first minimum hop count).
-- Directed graph, cycle, and DAG vocabulary from LAB 04.
-- Dynamic Programming and state-transition vocabulary from LAB 03 through LAB 05 (state, base case,
-  transition, processing order).
-- Environment: Python 3.12, JupyterLab, NetworkX, and Matplotlib, already defined in `pyproject.toml`.
-- No dependency changes are required.
+- Python temelleri: fonksiyonlar, listeler, sözlükler, kümeler, tuple'lar.
+- LAB 02'deki graph terminolojisi (vertex, directed edge, adjacency list, erişilebilirlik ve
+  breadth-first minimum hop sayısı).
+- LAB 04'teki directed graph, cycle ve DAG terminolojisi.
+- LAB 03–LAB 05'teki Dynamic Programming ve state-transition terminolojisi (state, base case,
+  transition, işleme sırası).
+- Ortam: `pyproject.toml` içinde zaten tanımlı Python 3.12, JupyterLab, NetworkX ve Matplotlib.
+- Bağımlılık değişikliği gerekmez.
 
-LAB 02 and LAB 04 deliberately left Dijkstra, Bellman-Ford, and weighted shortest paths for this lab.
+LAB 02 ve LAB 04; Dijkstra, Bellman-Ford ve weighted shortest path konularını özellikle bu lab'a bırakmıştır.
 
-## 5. Synthetic Dataset Contract
+## 5. Sentetik Veri Kümesi Sözleşmesi
 
-### Vertex records
+### Vertex kayıtları
 
-| Node ID | Node Name |
+| Düğüm Kimliği | Düğüm Adı |
 |---|---|
 | A | Originating Bank |
 | B | Correspondent Bank |
@@ -99,9 +99,9 @@ LAB 02 and LAB 04 deliberately left Dijkstra, Bellman-Ford, and weighted shortes
 | F | Beneficiary Bank |
 | G | Unreachable Payment Provider |
 
-### Directed edge records
+### Directed edge kayıtları
 
-| Source | Destination | Weight |
+| Kaynak | Hedef | Ağırlık |
 |---|---|---:|
 | A | B | 8 |
 | A | C | 2 |
@@ -116,65 +116,65 @@ LAB 02 and LAB 04 deliberately left Dijkstra, Bellman-Ford, and weighted shortes
 | E | F | 2 |
 | G | F | 1 |
 
-Record representations:
+Kayıt gösterimleri:
 
-- `nodes: list[dict]` with the required fields `node_id` and `node_name`.
-- `edges: list[dict]` with the required fields `source`, `destination`, and `weight`.
+- Zorunlu `node_id` ve `node_name` alanlarıyla `nodes: list[dict]`.
+- Zorunlu `source`, `destination` ve `weight` alanlarıyla `edges: list[dict]`.
 
-All records are synthetic.
+Tüm kayıtlar sentetiktir.
 
-### Expected main graph
+### Beklenen ana graph
 
-| Property | Value |
+| Özellik | Değer |
 |---|---|
-| Vertices | 7 |
-| Directed edges | 12 |
-| Source | `A` |
-| Target | `F` |
-| Reachable vertices from `A` | 6 (`A`, `B`, `C`, `D`, `E`, `F`) |
-| Unreachable vertex from `A` | `G` |
+| Vertex'ler | 7 |
+| Directed edge'ler | 12 |
+| Kaynak | `A` |
+| Hedef | `F` |
+| `A`'dan erişilebilen vertex'ler | 6 (`A`, `B`, `C`, `D`, `E`, `F`) |
+| `A`'dan erişilemeyen vertex | `G` |
 
-**The graph is not a DAG.** It contains the directed cycles `C → D → C` (cost 6 + 9 = 15) and
-`B → D → C → B` (cost 2 + 6 + 3 = 11). `C` and `D` also have edges in opposite directions, which is
-allowed. Consequently, no topological order exists, and the DAG dynamic programming of LAB 04 does
-not apply.
+**Graph bir DAG değildir.** `C → D → C` (maliyet 6 + 9 = 15) ve
+`B → D → C → B` (maliyet 2 + 6 + 3 = 11) directed cycle'larını içerir. `C` ve `D` arasında
+izin verilen ters yönlü edge'ler de vardır. Dolayısıyla topological order yoktur ve LAB 04'teki
+DAG dynamic programming uygulanamaz.
 
-**`G` is unreachable from `A` despite its outgoing edge `G → F`.** Reachability follows edge
-directions from the source. No edge enters `G`, so no route starting at `A` can arrive there. An
-outgoing edge makes `F` reachable *from* `G`, not `G` reachable *from* `A`.
+**Dışarı çıkan `G → F` edge'ine rağmen `A`'dan `G`'ye erişilemez.** Erişilebilirlik,
+kaynaktan itibaren edge yönlerini izler. `G`'ye giren edge olmadığından `A`'dan başlayan hiçbir rota
+oraya ulaşamaz. Dışarı çıkan edge, `G`'yi `A`'dan erişilebilir yapmaz; `F`'yi `G`'den erişilebilir yapar.
 
-### Input validation contract
+### Girdi doğrulama sözleşmesi
 
-Structural validation (`validate_graph_inputs`):
+Yapısal doğrulama (`validate_graph_inputs`):
 
-| Input | Rule |
+| Girdi | Kural |
 |---|---|
-| Node records | Must be a list; an empty node dataset is rejected |
-| Each node record | Must be a dictionary with the required fields `node_id` and `node_name` |
-| IDs and names | Non-empty strings; whitespace-only values are rejected |
-| Node IDs | Unique and case-sensitive; never silently normalized |
-| Edge records | Must be a list; an empty edge list is valid |
-| Each edge record | Must be a dictionary with the required fields `source`, `destination`, and `weight` |
-| Endpoints | Non-empty strings that reference existing nodes |
-| Weights | Integers; boolean and floating-point weights are rejected |
-| Weight sign | Positive, zero, and negative weights are all structurally valid |
-| Duplicate directed edges | Rejected (a repeated `(source, destination)` pair) |
-| Self-loops | Rejected, so every cycle contains at least two vertices |
-| Opposite-direction edges | Allowed |
-| Unknown additional fields | May be ignored |
+| Düğüm kayıtları | Liste olmalıdır; boş düğüm veri kümesi reddedilir |
+| Her düğüm kaydı | Zorunlu `node_id` ve `node_name` alanlarını içeren sözlük olmalıdır |
+| Kimlikler ve adlar | Boş olmayan string'ler; yalnızca boşluk içeren değerler reddedilir |
+| Düğüm kimlikleri | Benzersiz ve büyük/küçük harfe duyarlı; sessizce normalize edilmez |
+| Edge kayıtları | Liste olmalıdır; boş edge listesi geçerlidir |
+| Her edge kaydı | Zorunlu `source`, `destination` ve `weight` alanlarını içeren sözlük olmalıdır |
+| Uçlar | Mevcut düğümlere referans veren boş olmayan string'ler |
+| Ağırlıklar | Integer; boolean ve floating-point ağırlıklar reddedilir |
+| Ağırlık işareti | Pozitif, sıfır ve negatif ağırlıkların tümü yapısal olarak geçerlidir |
+| Yinelenen directed edge'ler | Reddedilir (yinelenen `(source, destination)` çifti) |
+| Self-loop'lar | Reddedilir; dolayısıyla her cycle en az iki vertex içerir |
+| Ters yönlü edge'ler | İzin verilir |
+| Bilinmeyen ek alanlar | Yok sayılabilir |
 
-Invalid inputs raise `ValueError`, and original datasets remain unchanged.
+Geçersiz girdiler `ValueError` üretir; özgün veri kümeleri değişmeden kalır.
 
-**Structural validation is separate from algorithm-specific weight validation.** A negative weight is
-not a structural input error: it is a valid edge. Only Dijkstra rejects it, under its own
-non-negative weight contract. Bellman-Ford accepts it and rejects only a reachable negative cycle.
+**Yapısal doğrulama algoritmaya özgü ağırlık doğrulamasından ayrıdır.** Negatif ağırlık yapısal
+girdi hatası değildir: geçerli bir edge'dir. Yalnızca Dijkstra, kendi negatif olmayan ağırlık
+sözleşmesi gereği bunu reddeder. Bellman-Ford kabul eder; yalnızca erişilebilir negative cycle'ı reddeder.
 
-### Independent ground truth (baseline dataset)
+### Bağımsız ground truth (başlangıç veri kümesi)
 
-Derived independently of the implementations, by exhaustive enumeration of all simple routes
-from `A` to `F` and by a separate scratchpad Bellman-Ford calculation.
+Uygulamalardan bağımsız olarak, `A`'dan `F`'ye tüm simple route'ların exhaustive enumeration'ı
+ve ayrı bir çalışma notundaki Bellman-Ford hesabıyla türetilmiştir.
 
-| Node | Distance | Predecessor |
+| Düğüm | Distance | Predecessor |
 |---|---:|---|
 | A | 0 | None |
 | B | 5 | C |
@@ -184,304 +184,304 @@ from `A` to `F` and by a separate scratchpad Bellman-Ford calculation.
 | F | 10 | E |
 | G | Infinity | None |
 
-The unique minimum-cost route from `A` to `F` is `A → C → B → D → E → F`, with cost
-2 + 3 + 2 + 1 + 2 = 10 and 5 hops. The nine other simple `A → F` routes cost between 13 and 31.
+`A`'dan `F`'ye tek minimum maliyetli rota `A → C → B → D → E → F` olur;
+maliyeti 2 + 3 + 2 + 1 + 2 = 10 ve hop sayısı 5'tir. Diğer dokuz simple `A → F` rotasının maliyeti 13–31 arasındadır.
 
-**Minimum hop count versus minimum weighted cost.** The route `A → C → F` has only 2 hops (the
-minimum), but it costs 2 + 15 = 17. Counting hops, as breadth-first search does, ignores weights.
-The cheapest route uses 5 hops.
+**Minimum hop sayısı ile minimum weighted maliyet karşılaştırması.** `A → C → F` rotası yalnızca
+2 hop içerir (minimum); ancak maliyeti 2 + 15 = 17'dir. Breadth-first search gibi hop saymak,
+ağırlıkları yok sayar. En ucuz rota 5 hop kullanır.
 
-### Routing cost sensitivity scenarios
+### Routing maliyeti duyarlılık senaryoları
 
-Every scenario starts from a deep copy of the baseline edge dataset and changes only the weight of
-`C → D`. Each scenario is a full recomputation, not dynamic shortest path maintenance.
+Her senaryo başlangıç edge veri kümesinin deep copy'sinden başlar ve yalnızca
+`C → D` ağırlığını değiştirir. Her senaryo tam yeniden hesaplamadır; dynamic shortest path bakımı değildir.
 
-| Scenario | `C → D` weight | Edge validity | Dijkstra | Bellman-Ford |
+| Senaryo | `C → D` ağırlığı | Edge geçerliliği | Dijkstra | Bellman-Ford |
 |---|---:|---|---|---|
-| A: Baseline | 9 | All weights non-negative | Calculates distances | Calculates distances; both agree |
-| B: Negative edge, no negative cycle | −4 | One negative edge | Rejects the graph | Calculates valid distances |
-| C: Reachable negative cycle | −7 | One negative edge | Rejects the negative edge | Rejects the reachable negative cycle |
+| A: Başlangıç | 9 | Tüm ağırlıklar negatif olmayan | Distance değerlerini hesaplar | Distance değerlerini hesaplar; ikisi uyuşur |
+| B: Negatif edge, negative cycle yok | −4 | Bir negatif edge | Graph'ı reddeder | Geçerli distance değerlerini hesaplar |
+| C: Erişilebilir negative cycle | −7 | Bir negatif edge | Negatif edge'i reddeder | Erişilebilir negative cycle'ı reddeder |
 
-**Scenario B** (cycle `C → D → C` costs −4 + 6 = 2, which is not negative):
+**Senaryo B** (`C → D → C` cycle'ının maliyeti −4 + 6 = 2'dir; negatif değildir):
 
-| Node | A | B | C | D | E | F | G |
+| Düğüm | A | B | C | D | E | F | G |
 |---|---:|---:|---:|---:|---:|---:|---|
 | Distance | 0 | 5 | 2 | −2 | −1 | 1 | Infinity |
 
-The expected route is `A → C → D → E → F` with cost 2 − 4 + 1 + 2 = 1 and 4 hops. The other cycle,
-`B → D → C → B`, does not use the changed edge and still costs 11, so the graph has no negative cycle.
+Beklenen rota `A → C → D → E → F` olur; maliyet 2 − 4 + 1 + 2 = 1, hop sayısı 4'tür. Diğer cycle
+`B → D → C → B`, değişen edge'i kullanmaz ve maliyeti 11 kalır; dolayısıyla graph'ta negative cycle yoktur.
 
-**Scenario C** (cycle `C → D → C` costs −7 + 6 = −1, which is negative): the direct walk
-`A → C → D → E → F` costs 2 − 7 + 1 + 2 = −2, and each additional lap around the cycle lowers the
-cost of a walk to `F` by 1 (−3, −4, −5, ...), so no finite minimum-walk result exists. The cycle
-reaches `B`, `C`, `D`, `E`, and `F`; it cannot reach `A` or `G`. The custom Dijkstra rejects the
-negative weight, the custom Bellman-Ford raises `ValueError`, and NetworkX Bellman-Ford raises
-`NetworkXUnbounded`. The API returns no partial result.
+**Senaryo C** (`C → D → C` cycle'ının maliyeti −7 + 6 = −1'dir; negatiftir): doğrudan
+`A → C → D → E → F` walk'ının maliyeti 2 − 7 + 1 + 2 = −2 olur; cycle çevresindeki her ek tur,
+`F`'ye giden walk maliyetini 1 azaltır (−3, −4, −5, ...); dolayısıyla sonlu minimum-walk sonucu yoktur. Cycle,
+`B`, `C`, `D`, `E` ve `F`'ye ulaşır; `A` veya `G`'ye ulaşamaz. Özel Dijkstra negatif
+ağırlığı reddeder, özel Bellman-Ford `ValueError`, NetworkX Bellman-Ford ise
+`NetworkXUnbounded` üretir. API kısmi sonuç döndürmez.
 
-Original datasets and graph mappings must remain unchanged by every scenario.
+Her senaryoda özgün veri kümeleri ve graph eşlemeleri değişmeden kalmalıdır.
 
-## 6. Graph Modeling Contract
+## 6. Graph Modelleme Sözleşmesi
 
-A simple weighted directed graph: no self-loops, no duplicate directed edges, and no parallel edges.
+Simple weighted directed graph: self-loop, yinelenen directed edge ve parallel edge yoktur.
 
-| Representation | Type | Purpose |
+| Gösterim | Tip | Amaç |
 |---|---|---|
-| Adjacency mapping | `dict[str, list[tuple[str, int]]]` | Dijkstra; each tuple is `(destination, weight)` |
-| Canonical edge list | `list[tuple[str, str, int]]` | Bellman-Ford; each tuple is `(source, destination, weight)` |
+| Adjacency eşlemesi | `dict[str, list[tuple[str, int]]]` | Dijkstra; her tuple `(destination, weight)` biçimindedir |
+| Canonical edge list | `list[tuple[str, str, int]]` | Bellman-Ford; her tuple `(source, destination, weight)` biçimindedir |
 
-Requirements:
+Gereksinimler:
 
-- The adjacency mapping includes **every** vertex, including isolated vertices and vertices without
-  outgoing edges.
-- Directed edge semantics are preserved.
-- Mapping keys are sorted lexicographically, and adjacency entries are sorted by destination.
-- Canonical edge records are sorted by source, then destination.
-- The original node and edge records are not mutated.
+- Adjacency eşlemesi, isolated vertex'ler ve dışarı çıkan edge'i olmayan vertex'ler dahil
+  **her** vertex'i içerir.
+- Directed edge semantiği korunur.
+- Eşleme anahtarları leksikografik, adjacency girdileri hedefe göre sıralanır.
+- Canonical edge kayıtları önce kaynağa, sonra hedefe göre sıralanır.
+- Özgün düğüm ve edge kayıtları değiştirilmez.
 
-**Why adjacency lists suit Dijkstra:** after a vertex is removed from the heap, the algorithm needs
-only the outgoing edges of that vertex. An adjacency list gives them directly, so each edge is read
-once in total.
+**Adjacency list neden Dijkstra'ya uygundur?** Vertex heap'ten çıkarıldıktan sonra algoritma yalnızca
+o vertex'in dışarı çıkan edge'lerine ihtiyaç duyar. Adjacency list bunları doğrudan verir;
+dolayısıyla her edge toplamda bir kez okunur.
 
-**Why an edge list suits Bellman-Ford:** every pass relaxes *all* edges regardless of vertex order.
-A flat, ordered list of edges is the natural structure for that, and it makes the processing order
-explicit.
+**Edge list neden Bellman-Ford'a uygundur?** Her geçiş, vertex sırasından bağımsız olarak *tüm*
+edge'lerde relaxation yapar. Düz ve sıralı edge listesi bunun doğal yapısıdır ve işleme sırasını
+açık hale getirir.
 
-## 7. Algorithm Selection
+## 7. Algoritma Seçimi
 
-### Shortest path state contract
+### Shortest path state sözleşmesi
 
-Both algorithms calculate single-source shortest distances for **every** vertex.
+İki algoritma da **her** vertex için single-source shortest distance hesaplar.
 
-| State | Type |
+| State | Tip |
 |---|---|
 | `distances` | `dict[str, int \| float]` |
 | `predecessors` | `dict[str, str \| None]` |
 
-Function contracts:
+Fonksiyon sözleşmeleri:
 
-| Function | Signature | Returns |
+| Fonksiyon | İmza | Döndürdüğü |
 |---|---|---|
-| Structural validation | `validate_graph_inputs(nodes, edges)` | `None`; raises `ValueError` |
-| Graph construction | `build_weighted_graph(nodes, edges)` | `(graph, canonical_edges)` |
+| Yapısal doğrulama | `validate_graph_inputs(nodes, edges)` | `None`; `ValueError` üretir |
+| Graph oluşturma | `build_weighted_graph(nodes, edges)` | `(graph, canonical_edges)` |
 | Dijkstra | `dijkstra(graph, source)` | `(distances, predecessors)` |
 | Bellman-Ford | `bellman_ford(graph, canonical_edges, source)` | `(distances, predecessors)` |
 | Path reconstruction | `reconstruct_path(source, target, distances, predecessors)` | `list[str]` |
-| Route cost | `calculate_path_cost(graph, path)` | `int \| None` |
-| Reference graph | `build_reference_graph(nodes, edges)` | `nx.DiGraph` |
+| Rota maliyeti | `calculate_path_cost(graph, path)` | `int \| None` |
+| Referans graph | `build_reference_graph(nodes, edges)` | `nx.DiGraph` |
 
-Initialization: the source distance is 0, all other distances are `math.inf`, and all predecessors
-are `None`. Finite distances remain exact integers.
+Başlatma: kaynak distance değeri 0, diğer tüm distance değerleri `math.inf`, tüm predecessor'lar
+`None` olur. Sonlu distance değerleri kesin integer olarak kalır.
 
-**Relaxation.** If `distance[u]` is finite and `distance[u] + weight(u, v) < distance[v]`, update
-`distance[v]` and set `predecessor[v] = u`. Use **strict improvement only**: an equal-distance
-candidate never replaces a predecessor.
+**Relaxation.** `distance[u]` sonluysa ve `distance[u] + weight(u, v) < distance[v]` ise
+`distance[v]` güncellenir ve `predecessor[v] = u` atanır. **Yalnızca strict improvement** kullanın:
+eşit distance veren aday predecessor'ı değiştirmez.
 
-Determinism comes from deterministic graph ordering and algorithm-specific processing rules. When
-several equal-cost shortest paths exist, the two algorithms **may** select different predecessors;
-only the shortest distances must be identical. An unknown or non-string source identifier raises
-`ValueError`; the type is checked before the lookup.
+Determinizm, deterministik graph sıralamasından ve algoritmaya özgü işleme kurallarından gelir.
+Birden fazla eşit maliyetli shortest path varsa algoritmalar farklı predecessor'lar **seçebilir**;
+yalnızca shortest distance değerleri aynı olmalıdır. Bilinmeyen veya string olmayan kaynak kimliği
+`ValueError` üretir; tip aramadan önce kontrol edilir.
 
 ### Dijkstra's Algorithm
 
-Selected: iterative Dijkstra with a `heapq` min-heap.
+Seçilen: `heapq` min-heap kullanan iterative Dijkstra.
 
-- Heap entries are `(distance, node_id)`, so equal distances are ordered by identifier.
-- Before processing, reject **any** negative edge in the supplied graph, even one in a component that
-  is unreachable from the source.
-- Zero-weight edges are supported.
-- Outgoing adjacency entries are processed in their sorted order, with strict relaxation.
-- Duplicate heap entries are allowed. A popped entry whose distance is larger than the current
-  distance of its vertex is stale and is skipped.
-- The input graph mappings are preserved.
-- The search does **not** stop when the target is first discovered: it calculates distances for all
-  reachable vertices, and unreachable distances remain `math.inf`.
+- Heap girdileri `(distance, node_id)` biçimindedir; eşit distance değerlerinde kimliğe göre sıralanır.
+- İşlemeden önce, kaynaktan erişilemeyen bileşendeki edge dahil, verilen graph'taki
+  **herhangi bir** negatif edge reddedilir.
+- Sıfır ağırlıklı edge'ler desteklenir.
+- Dışarı çıkan adjacency girdileri sıralı düzenlerinde strict relaxation ile işlenir.
+- Yinelenen heap girdilerine izin verilir. Çıkarılan girdinin distance değeri vertex'in güncel
+  distance değerinden büyükse girdi stale'dir ve atlanır.
+- Girdi graph eşlemeleri korunur.
+- Arama, hedef ilk keşfedildiğinde **durmaz**: tüm erişilebilir vertex'lerin distance değerlerini
+  hesaplar; erişilemeyen distance değerleri `math.inf` kalır.
 
-**Why non-negative weights are required.** Dijkstra finalizes a vertex when it is removed from the
-heap, because no remaining path can be cheaper if every edge adds a non-negative amount. A negative
-edge breaks that argument: a path through a later vertex could still reduce the distance of a vertex
-that was already finalized. The contract rejects negative edges up front, even if a particular
-dataset happens to give correct results.
+**Neden negatif olmayan ağırlık gerekir?** Dijkstra, vertex heap'ten çıkarıldığında onu kesinleştirir;
+çünkü her edge negatif olmayan değer ekliyorsa kalan hiçbir path daha ucuz olamaz. Negatif
+edge bu gerekçeyi bozar: daha sonra işlenen vertex üzerinden geçen path, önceden kesinleştirilmiş
+vertex'in distance değerini azaltabilir. Belirli veri kümesi tesadüfen doğru sonuç verse bile
+sözleşme negatif edge'leri baştan reddeder.
 
 ### Bellman-Ford Algorithm
 
-Selected: iterative Bellman-Ford over the canonical edge list.
+Seçilen: canonical edge list üzerinde iterative Bellman-Ford.
 
-- Initialize all distances and predecessors.
-- Perform at most V − 1 full passes, processing edges in the canonical order.
-- Skip an edge whose source distance is infinite.
-- Apply strict relaxation.
-- Terminate early when a complete pass produces no change. This pass already proves that no edge can
-  be relaxed, so the final detection pass is not needed after an early exit.
-- Otherwise, perform a final detection pass: if any edge can still be relaxed, a negative cycle is
-  reachable from the source.
-- A negative cycle reachable from the selected source raises `ValueError`. No partial result is
-  returned.
-- A negative cycle in a component that is **not** reachable from the source is **not** rejected,
-  because edges whose source distance is infinite are skipped.
-- The input graph mappings are preserved.
-- **Representation consistency precondition.** `graph` supplies the vertex set and `canonical_edges`
-  supplies the edges. Both must come from the same `build_weighted_graph` call. The function does
-  not revalidate that they are consistent, so independently modified representations can disagree.
+- Tüm distance ve predecessor değerlerini başlatın.
+- Edge'leri canonical sırada işleyerek en fazla V − 1 tam geçiş yapın.
+- Kaynak distance değeri sonsuz olan edge'i atlayın.
+- Strict relaxation uygulayın.
+- Tam geçişte değişiklik olmazsa erken sonlandırın. Bu geçiş, hiçbir edge'de relaxation
+  yapılamayacağını zaten kanıtlar; erken çıkıştan sonra son detection geçişi gerekmez.
+- Aksi halde son detection geçişini yapın: herhangi bir edge'de hâlâ relaxation mümkünse
+  kaynaktan erişilebilir negative cycle vardır.
+- Seçilen kaynaktan erişilebilir negative cycle `ValueError` üretir. Kısmi sonuç
+  döndürülmez.
+- Kaynaktan erişilemeyen bileşendeki negative cycle **reddedilmez**;
+  çünkü kaynak distance değeri sonsuz olan edge'ler atlanır.
+- Girdi graph eşlemeleri korunur.
+- **Gösterim tutarlılığı ön koşulu.** `graph` vertex kümesini, `canonical_edges`
+  edge'leri sağlar. İkisi aynı `build_weighted_graph` çağrısından gelmelidir. Fonksiyon
+  tutarlılıklarını yeniden doğrulamaz; bağımsız değiştirilmiş gösterimler uyuşmayabilir.
 
-The API conservatively rejects the **entire** single-source result if any reachable negative cycle
-exists. A reachable negative cycle does not necessarily affect every target (in Scenario C it
-affects `B` through `F` but not `A`). Per-target negative-cycle propagation is outside this lab.
+API, herhangi bir erişilebilir negative cycle varsa ihtiyatlı biçimde single-source sonucun
+**tamamını** reddeder. Erişilebilir negative cycle her hedefi etkilemek zorunda değildir (Senaryo C'de
+`B`–`F` etkilenir, `A` etkilenmez). Hedef bazında negative-cycle yayılımı bu lab'ın kapsamı dışındadır.
 
 ### Path reconstruction
 
-Reconstruct a route from the predecessor mapping of the selected algorithm.
+Seçilen algoritmanın predecessor eşlemesinden rotayı yeniden oluşturun.
 
-- Source equals target returns `[source]`. An unreachable target returns `[]`.
-- An unknown or non-string source or target raises `ValueError`.
-- Follow predecessor references backward from the target, then reverse the collected route once.
-- Reject a malformed predecessor chain (a missing, unknown, or unreachable predecessor, or a cycle)
-  with `ValueError` instead of looping indefinitely. These defensive checks do not prove that the
-  route is optimal.
-- Route cost is a separate function. `calculate_path_cost` verifies that consecutive route vertices
-  form existing directed edges (`ValueError` otherwise) and returns the exact integer sum of the
-  weights. An empty route has cost `None`, and a single-vertex route has cost 0. The caller compares
-  the cost with the computed finite distance.
-- Input mappings are preserved.
+- Kaynak hedefe eşitse `[source]`, hedef erişilemezse `[]` döner.
+- Bilinmeyen veya string olmayan kaynak ya da hedef `ValueError` üretir.
+- Predecessor referanslarını hedeften geriye izleyin, sonra toplanan rotayı bir kez ters çevirin.
+- Hatalı predecessor zincirini (eksik, bilinmeyen veya erişilemeyen predecessor ya da cycle)
+  sonsuz döngü yerine `ValueError` ile reddedin. Bu savunmacı kontroller rotanın
+  optimal olduğunu kanıtlamaz.
+- Rota maliyeti ayrı fonksiyondur. `calculate_path_cost`, ardışık rota vertex'lerinin mevcut
+  directed edge'ler oluşturduğunu doğrular (aksi halde `ValueError`) ve ağırlıkların kesin integer
+  toplamını döndürür. Boş rotanın maliyeti `None`, tek vertex'li rotanın maliyeti 0'dır. Çağıran,
+  maliyeti hesaplanan sonlu distance ile karşılaştırır.
+- Girdi eşlemeleri korunur.
 
-Do not enumerate all shortest paths. Different equally optimal routes may be valid.
+Tüm shortest path'leri listelemeyin. Eşit derecede optimal farklı rotalar geçerli olabilir.
 
-### Edge case strategy
+### Edge case stratejisi
 
-Compact deterministic fixtures cover:
+Küçük deterministik fixture'lar şunları kapsar:
 
-- Single vertex, empty edge list, and isolated vertex.
-- Unreachable target, and source equals target.
-- Zero-weight edges and a zero-weight cycle.
-- Equal-cost shortest paths.
-- Stale heap entries.
-- Negative edge without a negative cycle, and a reachable negative cycle.
-- An **unreachable negative cycle**: Bellman-Ford accepts it, while Dijkstra rejects it under its
-  global non-negative weight contract.
-- Invalid source and target identifiers.
-- Input mutation protection.
+- Tek vertex, boş edge listesi ve isolated vertex.
+- Erişilemeyen hedef ve kaynağın hedefe eşit olması.
+- Sıfır ağırlıklı edge'ler ve sıfır ağırlıklı cycle.
+- Eşit maliyetli shortest path'ler.
+- Stale heap girdileri.
+- Negative cycle olmayan negatif edge ve erişilebilir negative cycle.
+- **Erişilemeyen negative cycle**: Bellman-Ford kabul eder; Dijkstra genel negatif olmayan
+  ağırlık sözleşmesi gereği reddeder.
+- Geçersiz kaynak ve hedef kimlikleri.
+- Girdi değişikliğine karşı koruma.
 
-### Independent reference validation strategy
+### Bağımsız referans doğrulama stratejisi
 
-The existing NetworkX dependency validates the results.
+Mevcut NetworkX bağımlılığı sonuçları doğrular.
 
-- Build a separate `nx.DiGraph` directly from the raw records, including all vertices. Do not reuse
-  the custom graph builder.
-- On non-negative graphs, compare Dijkstra distances with
-  `nx.single_source_dijkstra_path_length`.
-- Compare Bellman-Ford distances with `nx.single_source_bellman_ford_path_length`.
-- Normalize vertices that NetworkX omits as unreachable to `math.inf`.
-- Verify custom reconstructed routes by edge feasibility and total cost. Identical route selection
-  is **not** required for equal-cost alternatives.
-- A reachable negative cycle is confirmed independently, because NetworkX raises
-  `NetworkXUnbounded` for it. An unreachable negative cycle does not stop NetworkX, so it confirms
-  that such a cycle does not invalidate the Bellman-Ford result. `nx.negative_edge_cycle` is global,
-  so it is not used for reachability decisions.
-- Reference functions must not call the custom shortest path algorithms.
-- NetworkX silently overwrites a repeated edge, so the reference builder rejects a repeated directed
-  edge explicitly.
-- The reference Dijkstra runs only on graphs whose weights are all non-negative. NetworkX does not
-  implement the global negative-weight rejection contract, which is verified against the custom
-  algorithm.
+- Tüm vertex'leri dahil ederek ham kayıtlardan doğrudan ayrı `nx.DiGraph` oluşturun. Özel
+  graph builder'ı yeniden kullanmayın.
+- Negatif olmayan graph'larda Dijkstra distance değerlerini
+  `nx.single_source_dijkstra_path_length` ile karşılaştırın.
+- Bellman-Ford distance değerlerini `nx.single_source_bellman_ford_path_length` ile karşılaştırın.
+- NetworkX'in erişilemez olduğu için dahil etmediği vertex'leri `math.inf` olarak normalize edin.
+- Özel yeniden oluşturulmuş rotaları edge uygunluğu ve toplam maliyetle doğrulayın. Eşit maliyetli
+  alternatiflerde aynı rotanın seçilmesi **gerekmez**.
+- Erişilebilir negative cycle, NetworkX bunun için `NetworkXUnbounded` ürettiğinden bağımsız
+  doğrulanır. Erişilemeyen negative cycle NetworkX'i durdurmaz; böylece bu cycle'ın
+  Bellman-Ford sonucunu geçersiz kılmadığı doğrulanır. `nx.negative_edge_cycle` geneldir;
+  erişilebilirlik kararlarında kullanılmaz.
+- Referans fonksiyonları özel shortest path algoritmalarını çağırmamalıdır.
+- NetworkX yinelenen edge'in üzerine sessizce yazar; bu nedenle referans builder, yinelenen directed
+  edge'i açıkça reddeder.
+- Referans Dijkstra yalnızca tüm ağırlıkları negatif olmayan graph'larda çalışır. NetworkX genel
+  negatif ağırlık reddetme sözleşmesini uygulamaz; bu sözleşme özel algoritmada
+  doğrulanır.
 
-Both graph builders call `validate_graph_inputs`, so the reference does not independently verify
-that shared structural validator. The notebook states which components are shared.
+Her iki graph builder da `validate_graph_inputs` çağırır; bu nedenle referans ortak yapısal
+doğrulayıcıyı bağımsız doğrulamaz. Notebook hangi bileşenlerin ortak olduğunu belirtir.
 
-### Complexity contract
+### Karmaşıklık sözleşmesi
 
-Notation: V is the number of vertices and E the number of directed edges. The bounds assume expected
-constant-time hashing, constant-cost identifier comparison, and constant-cost integer arithmetic.
+Gösterim: V vertex sayısı, E directed edge sayısıdır. Sınırlar; hashing'in beklenen sabit
+zamanda, kimlik karşılaştırmaları ve integer aritmetiğinin sabit maliyetle çalıştığını varsayar.
 
-| Component | Time | Space |
+| Bileşen | Zaman | Alan |
 |---|---|---|
-| Graph construction (before sorting) | Expected O(V + E) | O(V + E) |
-| Vertex sorting | O(V log V) | — |
-| Adjacency list sorting | O(Σ d(v) log d(v)) | — |
-| Canonical edge sorting | O(E log E) | — |
-| Dijkstra (complete) | O((V + E) log V) for simple graphs, V ≥ 2 | O(V) state, O(E + 1) worst-case heap, O(V + E) total |
-| Bellman-Ford (relaxation) | O(VE) worst case | O(V) additional state |
-| Bellman-Ford (complete) | O(V + E + VE) | O(V) additional state, excluding input |
-| Path reconstruction | O(V) worst case | O(V) output and defensive validation |
+| Graph oluşturma (sıralamadan önce) | Beklenen O(V + E) | O(V + E) |
+| Vertex sıralama | O(V log V) | — |
+| Adjacency list sıralama | O(Σ d(v) log d(v)) | — |
+| Canonical edge sıralama | O(E log E) | — |
+| Dijkstra (tamamı) | Simple graph'lar için O((V + E) log V), V ≥ 2 | O(V) state, en kötü durumda O(E + 1) heap, toplam O(V + E) |
+| Bellman-Ford (relaxation) | En kötü durumda O(VE) | O(V) ek state |
+| Bellman-Ford (tamamı) | O(V + E + VE) | Girdi hariç O(V) ek state |
+| Path reconstruction | En kötü durumda O(V) | O(V) çıktı ve savunmacı doğrulama |
 
-Notes:
+Notlar:
 
-- Dijkstra performs at most E + 1 heap insertions, because the source is inserted once and each
-  successful relaxation inserts one entry. The lazy heap can therefore hold more than V entries; do
-  not assume V. The complete bound includes initialization and the O(V + E) non-negative edge
-  validation.
-- Bellman-Ford performs at most V − 1 relaxation passes plus one detection pass, so O(VE) in the
-  worst case. Early termination helps many inputs but does not improve the worst-case bound.
-- With adjacency sorting, d(v) ≤ V − 1 in a simple graph, so the sum is O(E log V). For E ≥ 1, sorting
-  E edges costs O(E log E) = O(E log V) when V ≥ 2.
-- Path reconstruction follows at most V − 1 predecessors. `calculate_path_cost` scans adjacency
-  lists, so its bound is O(V + E) for a simple route. This bound does not extend to arbitrary walks
-  with repeated vertices.
-- The O(V) additional state of Bellman-Ford is the returned distance and predecessor mappings. It
-  needs O(1) working space beyond them.
-- Arbitrary-precision integers do not have a constant cost for very large values. The fixture with
-  weights near 10^400 checks correctness only.
-- The empty-edge and single-vertex cases need only O(V) initialization, or constant work when V = 1;
-  the logarithmic bounds are stated for V ≥ 2.
-- The reference validation and the notebook assertions are not part of the algorithm bounds. No
-  empirical performance or memory benchmark is performed.
+- Dijkstra en fazla E + 1 heap eklemesi yapar; kaynak bir kez, her başarılı relaxation için
+  bir girdi eklenir. Lazy heap bu nedenle V'den fazla girdi tutabilir; V varsaymayın.
+  Tam sınır, başlatmayı ve O(V + E) negatif olmayan edge
+  doğrulamasını içerir.
+- Bellman-Ford en fazla V − 1 relaxation geçişi ve bir detection geçişi yapar; en kötü durumda
+  O(VE) olur. Early termination birçok girdide yararlıdır ancak en kötü durum sınırını iyileştirmez.
+- Simple graph'ta adjacency sıralaması için d(v) ≤ V − 1 olduğundan toplam O(E log V)'dir. E ≥ 1 için,
+  V ≥ 2 olduğunda E edge'i sıralamak O(E log E) = O(E log V) sürer.
+- Path reconstruction en fazla V − 1 predecessor izler. `calculate_path_cost` adjacency
+  list'leri tarar; simple route için sınırı O(V + E)'dir. Bu sınır, yinelenen vertex'ler
+  içeren keyfi walk'lara uygulanmaz.
+- Bellman-Ford'un O(V) ek state'i döndürülen distance ve predecessor eşlemeleridir.
+  Bunların dışında O(1) çalışma alanı gerekir.
+- Arbitrary-precision integer'lar çok büyük değerlerde sabit maliyetli değildir. 10^400
+  yakınındaki ağırlıklara sahip fixture yalnızca doğruluğu kontrol eder.
+- Boş edge ve tek vertex durumları yalnızca O(V) başlatma veya V = 1 ise sabit iş gerektirir;
+  logaritmik sınırlar V ≥ 2 için verilmiştir.
+- Referans doğrulaması ve notebook assertion'ları algoritma sınırlarına dahil değildir.
+  Ampirik performans veya bellek benchmark'ı yapılmaz.
 
-## 8. Notebook Structure
+## 8. Notebook Yapısı
 
-| Section | Topic |
+| Bölüm | Konu |
 |---|---|
-| 00 | Learning Objectives & Business Problem |
-| 01 | Synthetic Payment Network Dataset |
-| 02 | Weighted Directed Graph Modeling |
+| 00 | Öğrenme Hedefleri ve İş Problemi |
+| 01 | Sentetik Ödeme Ağı Veri Kümesi |
+| 02 | Weighted Directed Graph Modelleme |
 | 03 | Dijkstra's Algorithm |
-| 04 | Bellman-Ford Algorithm & Negative Cycles |
-| 05 | Path Reconstruction & Routing Visualization |
-| 06 | Routing Cost Sensitivity Analysis |
-| 07 | Correctness & Complexity Analysis |
-| 08 | Engineering Decision |
+| 04 | Bellman-Ford Algorithm ve Negative Cycle'lar |
+| 05 | Path Reconstruction ve Routing Görselleştirmesi |
+| 06 | Routing Maliyeti Duyarlılık Analizi |
+| 07 | Doğruluk ve Karmaşıklık Analizi |
+| 08 | Mühendislik Kararı |
 
-Notebook path: `labs/lab06/lab06_payment_routing_optimization.ipynb`.
-Target size: 25–35 cells in total, 15–20 of them executable code cells, three short student
-exercises, and one static routing graph visualization. The completed notebook has 34 cells (17
-Markdown and 17 code cells), three student exercises, and one static routing visualization. It must
-read as a completed classroom deliverable and must **not** contain development-stage language.
+Notebook yolu: `labs/lab06/lab06_payment_routing_optimization.ipynb`.
+Hedef boyut: 15–20'si çalıştırılabilir kod hücresi olmak üzere toplam 25–35 hücre, üç kısa öğrenci
+alıştırması ve bir statik routing graph görselleştirmesi. Tamamlanan notebook 34 hücre (17
+Markdown, 17 kod), üç öğrenci alıştırması ve bir statik routing görselleştirmesi içerir. Tamamlanmış
+bir sınıf materyali olarak sunulmalı, geliştirme aşaması ifadeleri **içermemelidir**.
 
-Section 08 ends with a final checkpoint cell that summarizes the main results. It does not replace
-**Restart & Run All**.
+Bölüm 08 ana sonuçları özetleyen son kontrol hücresiyle biter. Bu hücre
+**Restart & Run All** işleminin yerini almaz.
 
-### Running the notebook
+### Notebook'u çalıştırma
 
-Run the notebook from the repository root with the project environment installed (`uv sync`):
+Proje ortamı kurulduktan sonra (`uv sync`) notebook'u depo kökünden çalıştırın:
 
 ```text
 uv run jupyter lab labs/lab06/lab06_payment_routing_optimization.ipynb
 ```
 
-Run the cells from top to bottom ("Restart & Run All"); later cells reuse earlier variables. For a
-headless run:
+Hücreleri yukarıdan aşağıya çalıştırın ("Restart & Run All"); sonraki hücreler önceki değişkenleri yeniden kullanır.
+Headless çalıştırma için:
 
 ```text
 uv run jupyter nbconvert --to notebook --execute labs/lab06/lab06_payment_routing_optimization.ipynb --output-dir <directory outside the repository>
 ```
 
-The committed notebook keeps its outputs cleared.
+Commit edilen notebook'un çıktıları temizlenmiş olarak tutulur.
 
-## 9. Scope Constraints
+## 9. Kapsam Kısıtları
 
-- ~30-minute guided implementation, led by the instructor (target duration only; not verified).
-- Participants are not expected to write all code from scratch.
-- Small static synthetic dataset (7 nodes, 12 edges), plus tiny fixtures for edge cases.
-- Three short student exercises and one static visualization.
-- Basic assertion-based correctness validation and concise complexity analysis.
-- Independent execution from a clean kernel; no dependency on previous LABs.
-- No new dependencies, and no new architecture, design patterns, or class hierarchies.
-- Constrained routing is reserved for LAB 07, and multi-constraint routing for LAB 08.
+- Eğitmen eşliğinde ~30 dakikalık yönlendirmeli uygulama (yalnızca hedef süre; doğrulanmadı).
+- Katılımcıların tüm kodu sıfırdan yazması beklenmez.
+- Küçük, statik, sentetik veri kümesi (7 düğüm, 12 edge) ve edge case'ler için küçük fixture'lar.
+- Üç kısa öğrenci alıştırması ve bir statik görselleştirme.
+- Assertion tabanlı temel doğruluk doğrulaması ve kısa karmaşıklık analizi.
+- Temiz kernel'den bağımsız çalıştırma; önceki LAB'lara bağımlılık yoktur.
+- Yeni bağımlılık, mimari, design pattern veya sınıf hiyerarşisi yoktur.
+- Constrained routing LAB 07'ye, multi-constraint routing LAB 08'e ayrılmıştır.
 
-## 10. Out of Scope
+## 10. Kapsam Dışı
 
-- Real customer or bank transaction data
-- Actual payment execution
-- Real payment fees and currency conversion
-- Regulatory payment routing requirements
-- Liquidity management
+- Gerçek müşteri veya banka işlem verileri
+- Gerçek ödeme gerçekleştirme
+- Gerçek ödeme ücretleri ve para birimi dönüştürme
+- Düzenleyici payment routing gereksinimleri
+- Likidite yönetimi
 - Capacity-constrained routing
 - Maximum-hop-constrained routing
 - Multi-objective optimization
@@ -493,62 +493,63 @@ The committed notebook keeps its outputs cleared.
 - Floyd-Warshall
 - Johnson's Algorithm
 - A* search
-- Dynamic shortest path updates
-- Per-target negative-cycle impact propagation
-- Enumerating all shortest routes
-- Multigraph and parallel-edge modeling
-- Production-scale performance or memory validation
-- API or database integration
-- New dependencies
+- Dynamic shortest path güncellemeleri
+- Hedef bazında negative-cycle etkisi yayılımı
+- Tüm shortest route'ları listeleme
+- Multigraph ve parallel-edge modelleme
+- Production ölçeğinde performans veya bellek doğrulaması
+- API veya veritabanı entegrasyonu
+- Yeni bağımlılıklar
 
-## 11. Acceptance Criteria
+## 11. Kabul Kriterleri
 
-Finite integer distances are compared exactly. Unreachable distances use `math.inf` consistently.
+Sonlu integer distance değerleri tam eşitlikle karşılaştırılır. Erişilemeyen distance değerleri tutarlı biçimde `math.inf` kullanır.
 
-| # | Criterion | Validation method |
+| # | Kriter | Doğrulama yöntemi |
 |---|---|---|
-| AC-1 | Invalid node and edge records raise `ValueError` | Assert `ValueError` for non-list input, non-dictionary records, missing fields, duplicate, blank, or whitespace-only IDs and names, unknown endpoints, boolean or floating-point weights, duplicate directed edges, self-loops, and an empty node dataset |
-| AC-2 | The weighted directed graph matches the independent structural ground truth | Assert 7 vertices, 12 directed edges, the source `A`, 6 reachable vertices, and the unreachable vertex `G` |
-| AC-3 | Deterministic adjacency and edge representations preserve all vertices | Assert sorted keys, sorted adjacency entries, sorted canonical edges, and that isolated and sink vertices appear in the mapping |
-| AC-4 | Dijkstra computes the expected baseline shortest distances | Exact comparison with the baseline ground truth table |
-| AC-5 | Bellman-Ford computes the expected baseline shortest distances | Exact comparison with the baseline ground truth table |
-| AC-6 | Both algorithms agree on applicable non-negative graphs | Compare distances on the baseline and on small non-negative fixtures |
-| AC-7 | Path reconstruction returns feasible minimum-cost routes | Assert `A → C → B → D → E → F`, edge existence, and that the route weight equals the distance |
-| AC-8 | Unreachable destinations and source-equals-target cases are handled correctly | Assert `[]` for `G` and `[source]` for the source; assert `math.inf` for unreachable distances |
-| AC-9 | Dijkstra rejects negative edge weights | Assert `ValueError` for Scenarios B and C, and for a negative edge in an unreachable component |
-| AC-10 | Bellman-Ford correctly handles negative edges without negative cycles | Compare Scenario B with its ground truth distances and the route `A → C → D → E → F` |
-| AC-11 | Reachable negative cycles are rejected and unreachable negative cycles are handled according to the algorithm contracts | Assert `ValueError` from Bellman-Ford for Scenario C; assert that Bellman-Ford accepts an unreachable negative cycle while Dijkstra rejects it |
-| AC-12 | Independent NetworkX validation confirms shortest distances and route feasibility | Compare with NetworkX single-source results from a separately built `nx.DiGraph`; verify route edges and cost |
-| AC-13 | Original datasets and graph mappings remain unchanged | Compare deep copies before and after every operation |
-| AC-14 | The notebook executes successfully from a clean kernel independently of previous LABs | Clean-kernel execution with `jupyter nbconvert --execute` |
-| AC-15 | The notebook remains within the approved classroom scope | Cell counts within the Section 8 targets; no Section 10 items present |
+| AC-1 | Geçersiz düğüm ve edge kayıtları `ValueError` üretir | Liste olmayan girdi, sözlük olmayan kayıt, eksik alan, yinelenen, boş veya yalnızca boşluk içeren kimlik/ad, bilinmeyen uç, boolean veya floating-point ağırlık, yinelenen directed edge, self-loop ve boş düğüm veri kümesi için `ValueError` assertion'ı |
+| AC-2 | Weighted directed graph bağımsız yapısal ground truth ile eşleşir | 7 vertex, 12 directed edge, kaynak `A`, 6 erişilebilir vertex ve erişilemeyen `G` vertex'i için assertion |
+| AC-3 | Deterministik adjacency ve edge gösterimleri tüm vertex'leri korur | Sıralı anahtar, adjacency girdisi ve canonical edge ile isolated ve sink vertex'lerin eşlemede yer alması için assertion |
+| AC-4 | Dijkstra beklenen başlangıç shortest distance değerlerini hesaplar | Başlangıç ground truth tablosuyla tam eşitlik karşılaştırması |
+| AC-5 | Bellman-Ford beklenen başlangıç shortest distance değerlerini hesaplar | Başlangıç ground truth tablosuyla tam eşitlik karşılaştırması |
+| AC-6 | İki algoritma uygulanabilir negatif olmayan graph'larda uyuşur | Başlangıç ve küçük negatif olmayan fixture'lardaki distance değerlerini karşılaştırma |
+| AC-7 | Path reconstruction uygulanabilir minimum maliyetli rotalar döndürür | `A → C → B → D → E → F`, edge varlığı ve rota ağırlığının distance'a eşitliği için assertion |
+| AC-8 | Erişilemeyen hedefler ve kaynak-hedef eşitliği doğru ele alınır | `G` için `[]`, kaynak için `[source]`, erişilemeyen distance için `math.inf` assertion'ı |
+| AC-9 | Dijkstra negative edge weight değerlerini reddeder | Senaryo B ve C ile erişilemeyen bileşendeki negatif edge için `ValueError` assertion'ı |
+| AC-10 | Bellman-Ford negative cycle içermeyen negatif edge'leri doğru ele alır | Senaryo B'yi ground truth distance değerleri ve `A → C → D → E → F` rotasıyla karşılaştırma |
+| AC-11 | Erişilebilir negative cycle'lar reddedilir; erişilemeyenler algoritma sözleşmelerine göre ele alınır | Senaryo C'de Bellman-Ford için `ValueError`; erişilemeyen negative cycle'ı Bellman-Ford'un kabul edip Dijkstra'nın reddetmesi için assertion |
+| AC-12 | Bağımsız NetworkX doğrulaması shortest distance ve rota uygunluğunu doğrular | Ayrı oluşturulmuş `nx.DiGraph` üzerinden NetworkX single-source sonuçlarıyla karşılaştırma; rota edge ve maliyetlerini doğrulama |
+| AC-13 | Özgün veri kümeleri ve graph eşlemeleri değişmeden kalır | Her işlem öncesi ve sonrası deep copy'leri karşılaştırma |
+| AC-14 | Notebook, önceki LAB'lardan bağımsız olarak temiz kernel'den başarıyla çalışır | `jupyter nbconvert --execute` ile temiz kernel çalıştırması |
+| AC-15 | Notebook onaylı sınıf kapsamı içinde kalır | Hücre sayıları Bölüm 8 hedefleri içinde; Bölüm 10 öğeleri yok |
 
-## 12. Development Roadmap
+## 12. Geliştirme Yol Haritası
 
-| Stage | Description | Status |
+| Aşama | Açıklama | Durum |
 |---|---|---|
-| Stage 01 | Business Problem & Scope | Completed |
-| Stage 02 | Synthetic Dataset & Weighted Graph Modeling | Completed |
-| Stage 03 | Dijkstra's Algorithm | Completed |
-| Stage 04 | Bellman-Ford, Path Reconstruction & Routing Sensitivity | Completed |
-| Stage 05 | Correctness Testing & Complexity | Completed |
-| Stage 06 | Engineering Decision & Validation | Completed |
+| Aşama 01 | İş Problemi ve Kapsam | Tamamlandı |
+| Aşama 02 | Sentetik Veri Kümesi ve Weighted Graph Modelleme | Tamamlandı |
+| Aşama 03 | Dijkstra's Algorithm | Tamamlandı |
+| Aşama 04 | Bellman-Ford, Path Reconstruction ve Routing Duyarlılığı | Tamamlandı |
+| Aşama 05 | Doğruluk Testleri ve Karmaşıklık | Tamamlandı |
+| Aşama 06 | Mühendislik Kararı ve Doğrulama | Tamamlandı |
 
-Each stage requires approval before the next begins.
+Her aşama, bir sonraki başlamadan önce onay gerektirir.
 
-## 13. Expected Learning Outcomes
+## 13. Beklenen Öğrenme Kazanımları
 
-Participants will be able to:
+Katılımcılar:
 
-- Model a payment network as a weighted directed graph and validate it.
-- Explain why the cheapest route is not necessarily the route with the fewest hops.
-- Implement and trace edge relaxation with distance and predecessor state.
-- Implement Dijkstra with a min-heap and stale entry skipping, and explain why it needs non-negative
-  weights.
-- Implement Bellman-Ford with early termination and negative-cycle detection.
-- Represent unreachable destinations with `math.inf` and an empty route.
-- Reconstruct and verify a route from predecessors.
-- Explain why a reachable negative cycle leaves no finite shortest-walk answer.
-- Predict and verify how an edge cost change affects distances and routes.
-- State the complexity of each phase, including the separate cost of sorting.
-- Treat the results as synthetic educational values, not real transfer fees.
+- Ödeme ağını weighted directed graph olarak modelleyip doğrulayabilir.
+- En ucuz rotanın neden her zaman en az hop içeren rota olmadığını açıklayabilir.
+- Distance ve predecessor state ile edge relaxation uygulayıp izleyebilir.
+- Min-heap ve stale girdi atlama ile Dijkstra uygulayıp neden negatif olmayan ağırlık
+  gerektirdiğini açıklayabilir.
+- Early termination ve negative-cycle detection ile Bellman-Ford uygulayabilir.
+- Erişilemeyen hedefleri `math.inf` ve boş rotayla temsil edebilir.
+- Predecessor'lardan rota oluşturup doğrulayabilir.
+- Erişilebilir negative cycle'ın neden sonlu shortest-walk yanıtı bırakmadığını açıklayabilir.
+- Edge maliyetindeki değişikliğin distance ve rotaları nasıl etkilediğini tahmin edip doğrulayabilir.
+- Sıralamanın ayrı maliyeti dahil her aşamanın karmaşıklığını belirtebilir.
+- Sonuçları gerçek transfer ücretleri olarak değil, sentetik eğitim değerleri olarak değerlendirebilir.
+
