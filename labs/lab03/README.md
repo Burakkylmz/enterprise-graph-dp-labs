@@ -1,275 +1,277 @@
-# LAB 03 — Investment Budget Allocation
+# LAB 03 — Yatırım Bütçesi Dağılımı
 
-## 1. Overview
+## 1. Genel Bakış
 
-| Item | Value |
+| Öğe | Değer |
 |---|---|
 | Lab | 03 |
-| Title | Investment Budget Allocation |
-| Session | Day 01 — Session 03 |
-| Topic | Dynamic Programming Fundamentals |
-| Language | Python 3.12 |
-| Format | Jupyter Notebook, instructor-led |
+| Başlık | Yatırım Bütçesi Dağılımı |
+| Oturum | Gün 01 — Oturum 03 |
+| Konu | Dynamic Programming Temelleri |
+| Dil | Python 3.12 |
+| Biçim | Jupyter Notebook, eğitmen eşliğinde |
 | Notebook | `labs/lab03/lab03_dynamic_programming.ipynb` |
-| Target Hands-on Duration | ~30 minutes (inside a 90-minute session); not yet validated in a real classroom |
-| Data | Fully synthetic |
+| Hedef Uygulama Süresi | ~30 dakika (90 dakikalık bir oturum içinde); gerçek bir sınıfta henüz doğrulanmadı |
+| Veri | Tamamen sentetik |
 
-This lab models a bank's technology investment selection as a 0/1 Knapsack problem and solves it
-with Dynamic Programming (DP), using both top-down memoization and bottom-up tabulation.
+Bu lab, bir bankanın teknoloji yatırımı seçimini bir 0/1 Knapsack problemi olarak modeller ve
+hem top-down memoization hem de bottom-up tabulation kullanarak Dynamic Programming (DP) ile çözer.
 
-The lab is independent of LAB 01 and LAB 02. It is a teaching exercise, not financial investment
-advice, portfolio optimization, or a production investment management system.
+Bu lab, LAB 01 ve LAB 02'den bağımsızdır. Bir eğitim alıştırmasıdır; finansal yatırım tavsiyesi,
+portföy optimizasyonu veya üretim ortamına yönelik bir yatırım yönetim sistemi değildir.
 
-## 2. Business Problem
+## 2. İş Problemi
 
-A bank has a limited budget for technology investment projects. It wants to select the projects
-that provide the maximum total strategic benefit without exceeding the total budget.
+Bir bankanın teknoloji yatırım projeleri için sınırlı bir bütçesi vardır. Toplam bütçeyi aşmadan
+en yüksek toplam stratejik faydayı sağlayan projeleri seçmek istemektedir.
 
-The lab answers the following questions:
+Bu lab aşağıdaki soruları yanıtlar:
 
-- Which projects should be selected under a limited budget?
-- What is the maximum achievable benefit?
-- How much budget is consumed?
-- How much budget remains unused?
-- How does the optimal project selection change when the budget changes?
-- Why may a locally attractive investment decision fail to produce a globally optimal result?
-- How can memoization and tabulation solve the same optimization problem?
+- Sınırlı bir bütçeyle hangi projeler seçilmelidir?
+- Ulaşılabilecek en yüksek fayda nedir?
+- Bütçenin ne kadarı kullanılır?
+- Bütçenin ne kadarı kullanılmadan kalır?
+- Bütçe değiştiğinde optimal proje seçimi nasıl değişir?
+- Yerel olarak cazip görünen bir yatırım kararı neden global olarak optimal bir sonuç üretmeyebilir?
+- Memoization ve tabulation aynı optimizasyon problemini nasıl çözebilir?
 
-Benefit scores are treated as additive and comparable utility values.
+Fayda puanları, toplanabilir ve karşılaştırılabilir fayda değerleri olarak ele alınır.
 
-## 3. Learning Objectives
+## 3. Öğrenme Hedefleri
 
-After this lab, participants can:
+Bu lab sonrasında katılımcılar şunları yapabilir:
 
-- Explain overlapping subproblems and optimal substructure.
-- Define a DP state, base cases, and a state transition.
-- Implement top-down memoization (`functools.lru_cache`).
-- Implement bottom-up tabulation with a two-dimensional table.
-- Model and solve the 0/1 Knapsack problem.
-- Reconstruct the selected projects from the DP table.
-- State time and space complexity, including the pseudo-polynomial nature of O(nB).
-- Choose between DP approaches and explain why a greedy heuristic can fail.
+- Overlapping subproblems ve optimal substructure kavramlarını açıklamak.
+- Bir DP state'i, base case'leri ve state transition'ı tanımlamak.
+- Top-down memoization (`functools.lru_cache`) uygulamak.
+- İki boyutlu bir tabloyla bottom-up tabulation uygulamak.
+- 0/1 Knapsack problemini modellemek ve çözmek.
+- Seçilen projeleri DP tablosundan yeniden oluşturmak.
+- O(nB)'nin pseudo-polynomial niteliği dahil zaman ve alan karmaşıklığını belirtmek.
+- DP yaklaşımları arasında seçim yapmak ve bir greedy heuristic'in neden başarısız olabileceğini açıklamak.
 
-## 4. Prerequisites
+## 4. Ön Koşullar
 
-- Python basics: functions, lists, dictionaries, tuples, recursion.
-- Basic recursion and caching ideas.
-- Environment: Python 3.12 and JupyterLab, already defined in `pyproject.toml`.
-- No dependency changes are required.
+- Python temelleri: fonksiyonlar, listeler, sözlükler, tuple'lar, recursion.
+- Temel recursion ve caching kavramları.
+- Ortam: `pyproject.toml` içinde zaten tanımlanmış Python 3.12 ve JupyterLab.
+- Bağımlılık değişikliği gerekmez.
 
-## 5. Synthetic Dataset Contract
+## 5. Sentetik Veri Kümesi Sözleşmesi
 
-Initial budget capacity: **10** budget units.
+Başlangıç bütçe kapasitesi: **10** bütçe birimi.
 
-| Project ID | Project Name | Cost | Benefit |
+| Proje ID | Proje Adı | Maliyet | Fayda |
 |---|---|---:|---:|
-| P01 | Fraud Detection System | 4 | 7 |
-| P02 | Digital Banking Platform | 6 | 10 |
-| P03 | Cybersecurity Infrastructure | 5 | 8 |
-| P04 | Regulatory Reporting Automation | 3 | 5 |
-| P05 | Customer Analytics Platform | 2 | 4 |
-| P06 | Data Warehouse Modernization | 7 | 11 |
+| P01 | Dolandırıcılık Tespit Sistemi | 4 | 7 |
+| P02 | Dijital Bankacılık Platformu | 6 | 10 |
+| P03 | Siber Güvenlik Altyapısı | 5 | 8 |
+| P04 | Düzenleyici Raporlama Otomasyonu | 3 | 5 |
+| P05 | Müşteri Analitiği Platformu | 2 | 4 |
+| P06 | Veri Ambarı Modernizasyonu | 7 | 11 |
 
-Project record fields: `project_id`, `project_name`, `cost`, `benefit`.
+Proje kaydı alanları: `project_id`, `project_name`, `cost`, `benefit`.
 
-Data constraints:
+Veri kısıtları:
 
-- Project identifiers are unique.
-- Costs are strictly positive integers.
-- Benefits are non-negative integers.
-- The budget capacity is a non-negative integer.
-- Boolean values are not accepted as integer costs, benefits, or budget values.
-- Monetary costs are simplified into discrete budget units.
-- Each project is selected at most once and cannot be selected partially.
-- Projects are independent, benefits are additive, and there are no mandatory projects or
-  dependencies.
-- Project identifiers and names are non-empty, non-whitespace strings; identifiers are case-sensitive. Extra record fields are ignored, and `projects` must be a list.
-- Invalid input raises `ValueError`.
-- Projects are processed in the dataset order shown above.
+- Proje tanımlayıcıları benzersizdir.
+- Maliyetler kesinlikle pozitif tam sayılardır.
+- Faydalar negatif olmayan tam sayılardır.
+- Bütçe kapasitesi negatif olmayan bir tam sayıdır.
+- Boolean değerler tam sayı maliyet, fayda veya bütçe değeri olarak kabul edilmez.
+- Parasal maliyetler ayrık bütçe birimlerine sadeleştirilmiştir.
+- Her proje en fazla bir kez seçilir ve kısmen seçilemez.
+- Projeler bağımsızdır, faydalar toplanabilir ve zorunlu proje veya
+  bağımlılık yoktur.
+- Proje tanımlayıcıları ve adları boş olmayan ve yalnızca boşluk içermeyen string'lerdir; tanımlayıcılar büyük/küçük harfe duyarlıdır. Ek kayıt alanları yok sayılır ve `projects` bir liste olmalıdır.
+- Geçersiz girdi `ValueError` oluşturur.
+- Projeler yukarıdaki veri kümesi sırasıyla işlenir.
 
-## 6. Mathematical Model
+## 6. Matematiksel Model
 
-**Objective:** maximize the total benefit of the selected projects, subject to the available budget.
+**Amaç:** kullanılabilir bütçe kısıtı altında seçilen projelerin toplam faydasını en yüksek düzeye çıkarmak.
 
-**Decision variable:** each project has a binary decision: selected or not selected.
+**Karar değişkeni:** her proje için ikili bir karar vardır: seçilir veya seçilmez.
 
-**Budget constraint:** the total cost of the selected projects must not exceed the budget.
+**Bütçe kısıtı:** seçilen projelerin toplam maliyeti bütçeyi aşmamalıdır.
 
-**State:** `DP(i, b)` is the maximum benefit achievable using the first `i` projects with budget
-capacity `b`.
+**State:** `DP(i, b)`, ilk `i` proje kullanılarak `b` bütçe kapasitesiyle
+ulaşılabilecek en yüksek faydadır.
 
-**Base cases:**
+**Base case'ler:**
 
-- `DP(0, b) = 0` (no projects).
-- `DP(i, 0) = 0` (no budget; valid because every cost is strictly positive).
+- `DP(0, b) = 0` (proje yok).
+- `DP(i, 0) = 0` (bütçe yok; her maliyet kesinlikle pozitif olduğu için geçerlidir).
 
-**Transition** for project `i` with cost `c_i` and benefit `v_i`:
+Maliyeti `c_i`, faydası `v_i` olan `i` projesi için **transition**:
 
-- If `c_i > b`: `DP(i, b) = DP(i-1, b)` (the project is excluded).
-- Otherwise: `DP(i, b) = max( DP(i-1, b), v_i + DP(i-1, b - c_i) )`.
+- `c_i > b` ise: `DP(i, b) = DP(i-1, b)` (proje dışarıda bırakılır).
+- Aksi halde: `DP(i, b) = max( DP(i-1, b), v_i + DP(i-1, b - c_i) )`.
 
-Both alternatives move to the first `i-1` projects, so a project can never be selected twice.
+Her iki alternatif de ilk `i-1` projeye geçer; dolayısıyla bir proje asla iki kez seçilemez.
 
-The answer for budget `B` is `DP(n, B)`.
+`B` bütçesi için yanıt `DP(n, B)` olur.
 
-## 7. Algorithm Selection
+## 7. Algoritma Seçimi
 
-| Approach | Description |
+| Yaklaşım | Açıklama |
 |---|---|
-| Top-down memoization | `knapsack_top_down(projects, budget, *, show_cache_info=False) -> int`. Recursive evaluation of `DP(i, b)`, cached with `functools.lru_cache` on a nested function (a new cache per call). Each state is evaluated once. Returns only the maximum benefit; the optional flag prints cache statistics. |
-| Bottom-up tabulation | `knapsack_bottom_up(projects, budget) -> tuple[int, list[list[int]]]`. Iterative evaluation of a `(n + 1) × (budget + 1)` table with explicit base cases and a deterministic transition. Returns the maximum benefit and the table. |
-| Solution reconstruction | `reconstruct_selected_projects(projects, budget, dp_table) -> list[str]`. Not a separate optimization algorithm: a procedure that walks the bottom-up table to recover the selected project identifiers. |
-| Exhaustive reference | `exhaustive_knapsack_reference(projects, budget) -> tuple[int, list[str]]`. Integer-bitmask subset enumeration, used only as an independent validation oracle on the small dataset. |
+| Top-down memoization | `knapsack_top_down(projects, budget, *, show_cache_info=False) -> int`. `DP(i, b)` değerini recursive olarak hesaplar; iç içe bir fonksiyon üzerinde `functools.lru_cache` ile önbelleğe alır (her çağrıda yeni önbellek). Her state bir kez hesaplanır. Yalnızca en yüksek faydayı döndürür; isteğe bağlı bayrak önbellek istatistiklerini yazdırır. |
+| Bottom-up tabulation | `knapsack_bottom_up(projects, budget) -> tuple[int, list[list[int]]]`. Açık base case'ler ve deterministik bir transition ile `(n + 1) × (budget + 1)` boyutlu tabloyu iteratif olarak hesaplar. En yüksek faydayı ve tabloyu döndürür. |
+| Çözümün yeniden oluşturulması | `reconstruct_selected_projects(projects, budget, dp_table) -> list[str]`. Ayrı bir optimizasyon algoritması değildir: seçilen proje tanımlayıcılarını elde etmek için bottom-up tablosunda ilerleyen bir yordamdır. |
+| Exhaustive referans | `exhaustive_knapsack_reference(projects, budget) -> tuple[int, list[str]]`. Tam sayı bitmask ile alt kümeleri enumerate eder; yalnızca küçük veri kümesinde bağımsız bir doğrulama oracle'ı olarak kullanılır. |
 
-**Reconstruction preconditions:** the projects and budget satisfy the input contract, and `dp_table`
-was produced by `knapsack_bottom_up` for the same projects, order, and budget and has not been
-modified. The function checks only the table shape (`ValueError` otherwise), not every recurrence
-value.
+**Yeniden oluşturmanın ön koşulları:** projeler ve bütçe girdi sözleşmesini karşılamalı; `dp_table`,
+aynı projeler, sıra ve bütçe için `knapsack_bottom_up` tarafından üretilmiş olmalı ve
+değiştirilmemiş olmalıdır. Fonksiyon her recurrence değerini değil, yalnızca tablo boyutlarını
+kontrol eder (aksi halde `ValueError`).
 
-**Reconstruction tie-breaking rule:** when including and excluding the current project produce the
-same optimal benefit, prefer *excluding* the current project. Projects follow the dataset order.
-This rule only makes the chosen solution deterministic. It does not guarantee minimum total cost or
-minimum project count.
+**Yeniden oluşturmada tie-breaking kuralı:** mevcut projeyi dahil etmek ve dışarıda bırakmak aynı
+optimal faydayı ürettiğinde, mevcut projeyi *dışarıda bırakmayı* tercih edin. Projeler veri kümesi sırasını izler.
+Bu kural yalnızca seçilen çözümü deterministik yapar. En düşük toplam maliyeti veya
+en az proje sayısını garanti etmez.
 
-**Greedy limitation (teaching counterexample).** Selecting by benefit-to-cost ratio (descending) and
-skipping projects that no longer fit chooses P05, P01, and P04 for budget 10: cost 9, benefit 16.
-The DP optimum is 17. A locally attractive choice does not guarantee a globally optimal result.
-Greedy is shown only as a counterexample, not as an implemented algorithm in the lab's core flow.
+**Greedy yaklaşımın sınırlaması (öğretici karşı örnek).** Fayda/maliyet oranına göre (azalan sırada) seçim yapıp
+artık bütçeye sığmayan projeleri atlamak, bütçe 10 için P05, P01 ve P04'ü seçer: maliyet 9, fayda 16.
+DP optimumu 17'dir. Yerel olarak cazip bir seçim, global olarak optimal bir sonucu garanti etmez.
+Greedy yalnızca karşı örnek olarak gösterilir; lab'ın temel akışında uygulanan bir algoritma değildir.
 
-**Complexity contract.** Notation: `n` is the number of projects and `B` is the integer budget capacity.
+**Karmaşıklık sözleşmesi.** Gösterim: `n` proje sayısı, `B` ise tam sayı bütçe kapasitesidir.
 
-| Component | Time | Space |
+| Bileşen | Zaman | Alan |
 |---|---|---|
-| Top-down memoization | O(nB) worst case (O(S) for the S states actually evaluated, at most (n + 1)(B + 1)) | O(nB) memo storage worst case, plus O(n) recursion stack |
-| Bottom-up tabulation | O(nB) transitions; table initialization O((n + 1)(B + 1)) | O((n + 1)(B + 1)) table |
-| Solution reconstruction | O(n), excluding the cost of building the DP table | O(n) selected-project output |
-| Exhaustive reference | O(n · 2^n) | O(n) |
+| Top-down memoization | En kötü durumda O(nB) (gerçekte hesaplanan S state için O(S); en fazla (n + 1)(B + 1)) | En kötü durumda O(nB) memo depolaması, ayrıca O(n) recursion stack |
+| Bottom-up tabulation | O(nB) transition; tablo başlatma O((n + 1)(B + 1)) | O((n + 1)(B + 1)) tablo |
+| Çözümün yeniden oluşturulması | DP tablosunu oluşturma maliyeti hariç O(n) | O(n) seçilen proje çıktısı |
+| Exhaustive referans | O(n · 2^n) | O(n) |
 
-Input validation adds O(n) to each public call.
+Girdi doğrulaması her public çağrıya O(n) ekler.
 
-O(nB) is **pseudo-polynomial**: it depends on the numeric magnitude of `B`, not on its binary
-encoding length, so it is not a polynomial-time guarantee in the input size.
+O(nB) **pseudo-polynomial**'dır: `B`'nin ikili gösteriminin uzunluğuna değil, sayısal
+büyüklüğüne bağlıdır; dolayısıyla girdi boyutuna göre polynomial-time garantisi değildir.
 
-## 8. Notebook Structure
+## 8. Notebook Yapısı
 
-| Section | Topic |
+| Bölüm | Konu |
 |---|---|
-| 00 | Learning Objectives & Business Problem |
-| 01 | Synthetic Investment Dataset |
-| 02 | Dynamic Programming State & Transition |
+| 00 | Öğrenme Hedefleri ve İş Problemi |
+| 01 | Sentetik Yatırım Veri Kümesi |
+| 02 | Dynamic Programming State ve Transition |
 | 03 | Top-Down Memoization |
 | 04 | Bottom-Up Tabulation |
-| 05 | Optimal Project Reconstruction |
-| 06 | Correctness & Edge Case Testing |
-| 07 | Complexity & Algorithm Comparison |
-| 08 | Engineering Decision |
+| 05 | Optimal Proje Seçiminin Yeniden Oluşturulması |
+| 06 | Doğruluk ve Edge Case Testleri |
+| 07 | Karmaşıklık ve Algoritma Karşılaştırması |
+| 08 | Mühendislik Kararı |
 
-Target size: 25–35 cells in total, about 15–20 of them executable code cells. The final notebook
-has 33 cells (16 Markdown, 17 code) and three short student exercises. Section 06 contains the
-independent exhaustive reference check and the focused edge-case fixtures.
+Hedef boyut: toplam 25–35 hücre; yaklaşık 15–20'si çalıştırılabilir kod hücresi. Son notebook
+33 hücre (16 Markdown, 17 kod) ve üç kısa öğrenci alıştırması içerir. Bölüm 06,
+bağımsız exhaustive referans kontrolünü ve belirli edge case fixture'larını içerir.
 
-### Running the notebook
+### Notebook'u çalıştırma
 
-From the repository root, with the project environment installed (`uv sync`):
+Proje ortamı kurulu olarak (`uv sync`), repository kök dizininden:
 
 ```text
 uv run jupyter lab labs/lab03/lab03_dynamic_programming.ipynb
 ```
 
-Run the cells from top to bottom ("Restart & Run All"); later cells reuse earlier variables.
-For a headless run:
+Hücreleri yukarıdan aşağıya çalıştırın ("Restart & Run All"); sonraki hücreler önceki değişkenleri yeniden kullanır.
+Headless çalıştırma için:
 
 ```text
 uv run jupyter nbconvert --to notebook --execute labs/lab03/lab03_dynamic_programming.ipynb --output-dir <directory outside the repository>
 ```
 
-The committed notebook keeps its outputs cleared.
+Commit edilmiş notebook'un çıktıları temiz tutulur.
 
-### Expected ground truth (independent of the implementation)
+### Beklenen ground truth (uygulamadan bağımsız)
 
-For budget capacity 10:
+10 bütçe kapasitesi için:
 
-- Maximum benefit: **17**; total selected cost: **10**; unused budget: **0**.
-- At least two optimal combinations exist:
-  - P01 + P02: cost 10, benefit 17.
-  - P03 + P04 + P05: cost 10, benefit 17.
-- With the tie-breaking rule and dataset order, the reconstructed solution is **P01 and P02**.
-- Top-down and bottom-up must return the same optimal objective value. Different optimal
-  combinations may exist, so a single expected combination is not assumed during optimality checks.
+- En yüksek fayda: **17**; seçilen toplam maliyet: **10**; kullanılmayan bütçe: **0**.
+- En az iki optimal kombinasyon vardır:
+  - P01 + P02: maliyet 10, fayda 17.
+  - P03 + P04 + P05: maliyet 10, fayda 17.
+- Tie-breaking kuralı ve veri kümesi sırasıyla yeniden oluşturulan çözüm **P01 ve P02** olur.
+- Top-down ve bottom-up aynı optimal amaç değerini döndürmelidir. Farklı optimal
+  kombinasyonlar bulunabileceği için optimalite kontrollerinde tek bir beklenen kombinasyon varsayılmaz.
 
-## 9. Scope Constraints
+## 9. Kapsam Kısıtları
 
-- ~30-minute guided implementation, led by the instructor (target duration only).
-- Participants are not expected to write all code from scratch.
-- Small, static, synthetic dataset (6 projects).
-- Two or three short student exercises.
-- Basic assertion-based correctness validation.
-- Concise complexity analysis, with no benchmarking.
-- Independent execution from a clean kernel.
-- No new dependencies, and no new architecture, design patterns, or class hierarchies.
+- Eğitmen eşliğinde ~30 dakikalık rehberli uygulama (yalnızca hedef süre).
+- Katılımcıların tüm kodu sıfırdan yazması beklenmez.
+- Küçük, statik, sentetik veri kümesi (6 proje).
+- İki veya üç kısa öğrenci alıştırması.
+- Temel assertion tabanlı doğruluk doğrulaması.
+- Benchmarking olmadan kısa karmaşıklık analizi.
+- Temiz bir kernel'dan bağımsız çalıştırma.
+- Yeni bağımlılık, yeni mimari, design pattern veya sınıf hiyerarşisi yoktur.
 
-## 10. Out of Scope
+## 10. Kapsam Dışı
 
 - Fractional Knapsack
 - Unbounded Knapsack
 - Multi-dimensional Knapsack
-- Project dependency optimization
-- Portfolio risk modeling
-- Real financial investment optimization
+- Proje bağımlılığı optimizasyonu
+- Portföy risk modellemesi
+- Gerçek finansal yatırım optimizasyonu
 - Linear Programming
-- Integer Linear Programming solvers
-- Dynamic Programming framework development
-- Comprehensive performance benchmarks
+- Integer Linear Programming solver'ları
+- Dynamic Programming framework geliştirme
+- Kapsamlı performans benchmark'ları
 - Memory profiling
-- Hypothesis evaluation frameworks
-- Large-scale synthetic data generation
-- Distributed optimization
-- API development
-- Database integration
-- New dependencies
-- Changes to Docker infrastructure
-- One-dimensional space optimization (not part of the core implementation)
+- Hipotez değerlendirme framework'leri
+- Büyük ölçekli sentetik veri üretimi
+- Dağıtık optimizasyon
+- API geliştirme
+- Veritabanı entegrasyonu
+- Yeni bağımlılıklar
+- Docker altyapısında değişiklikler
+- Tek boyutlu alan optimizasyonu (temel uygulamanın parçası değildir)
 
-## 11. Acceptance Criteria
+## 11. Kabul Kriterleri
 
-| # | Criterion | Validation method |
+| # | Kriter | Doğrulama yöntemi |
 |---|---|---|
-| AC-1 | Dataset validation rejects invalid project records and invalid budgets | Assert `ValueError` for duplicate IDs, non-positive or non-integer costs, negative benefits, negative budgets, and booleans |
-| AC-2 | Top-down memoization returns the expected optimal benefit | Assert 17 for budget 10 |
-| AC-3 | Bottom-up tabulation returns the expected optimal benefit | Assert 17 for budget 10 |
-| AC-4 | Top-down and bottom-up results are equivalent across the tested budget capacities | Compare both on budgets 0–28 (29 capacities), including 0 and values above the total cost |
-| AC-5 | Reconstructed projects do not exceed the available budget | Assert total cost ≤ budget |
-| AC-6 | Reconstructed projects contain no duplicate identifiers | Assert no duplicates in the selected IDs |
-| AC-7 | Total reconstructed benefit equals the optimal DP objective value | Assert benefit of the selection equals `DP(n, B)` |
-| AC-8 | Reconstruction follows the approved deterministic tie-breaking rule | Assert the budget-10 selection is P01 and P02 |
-| AC-9 | Zero budget, empty dataset, unaffordable projects, and other basic edge cases are handled correctly | Small fixtures with hand-computed results |
-| AC-10 | Optimal objective values match an independent exhaustive subset enumeration for the small dataset | Compare DP values with brute-force enumeration on budgets 0–28 |
-| AC-11 | Notebook executes successfully from a clean kernel without running LAB 01 or LAB 02 | Clean-kernel execution with `jupyter nbconvert --execute` |
-| AC-12 | Notebook remains within the approved classroom scope | Cell counts within the Section 8 targets; no Section 10 items present |
+| AC-1 | Veri kümesi doğrulaması geçersiz proje kayıtlarını ve bütçeleri reddeder | Yinelenen ID'ler, pozitif olmayan veya tam sayı olmayan maliyetler, negatif faydalar, negatif bütçeler ve boolean'lar için `ValueError` oluştuğunu assert edin |
+| AC-2 | Top-down memoization beklenen optimal faydayı döndürür | Bütçe 10 için 17 değerini assert edin |
+| AC-3 | Bottom-up tabulation beklenen optimal faydayı döndürür | Bütçe 10 için 17 değerini assert edin |
+| AC-4 | Top-down ve bottom-up sonuçları test edilen bütçe kapasitelerinde eşdeğerdir | 0 ve toplam maliyetin üzerindeki değerler dahil 0–28 bütçelerinde (29 kapasite) ikisini karşılaştırın |
+| AC-5 | Yeniden oluşturulan projeler kullanılabilir bütçeyi aşmaz | Toplam maliyet ≤ bütçe koşulunu assert edin |
+| AC-6 | Yeniden oluşturulan projeler yinelenen tanımlayıcı içermez | Seçilen ID'lerde tekrar olmadığını assert edin |
+| AC-7 | Yeniden oluşturulan toplam fayda, optimal DP amaç değerine eşittir | Seçimin faydasının `DP(n, B)` değerine eşit olduğunu assert edin |
+| AC-8 | Yeniden oluşturma, onaylanmış deterministik tie-breaking kuralını izler | Bütçe 10 seçiminin P01 ve P02 olduğunu assert edin |
+| AC-9 | Sıfır bütçe, boş veri kümesi, bütçeye sığmayan projeler ve diğer temel edge case'ler doğru işlenir | Elle hesaplanmış sonuçlara sahip küçük fixture'lar |
+| AC-10 | Optimal amaç değerleri, küçük veri kümesindeki bağımsız exhaustive alt küme enumeration sonuçlarıyla eşleşir | 0–28 bütçelerinde DP değerlerini brute-force enumeration ile karşılaştırın |
+| AC-11 | Notebook, LAB 01 veya LAB 02 çalıştırılmadan temiz kernel'dan başarıyla çalışır | `jupyter nbconvert --execute` ile temiz kernel'da çalıştırma |
+| AC-12 | Notebook onaylanmış sınıf kapsamı içinde kalır | Hücre sayıları Bölüm 8 hedefleri içinde; Bölüm 10 öğeleri mevcut değil |
 
-## 12. Development Roadmap
+## 12. Geliştirme Yol Haritası
 
-| Stage | Description | Status |
+| Aşama | Açıklama | Durum |
 |---|---|---|
-| Stage 01 | Business Problem & Scope | Completed |
-| Stage 02 | Synthetic Dataset & State Modeling | Completed |
-| Stage 03 | Top-Down Memoization | Completed |
-| Stage 04 | Bottom-Up Tabulation & Solution Reconstruction | Completed |
-| Stage 05 | Correctness Testing & Complexity | Completed |
-| Stage 06 | Engineering Decision & Validation | Completed |
+| Aşama 01 | İş Problemi ve Kapsam | Tamamlandı |
+| Aşama 02 | Sentetik Veri Kümesi ve State Modellemesi | Tamamlandı |
+| Aşama 03 | Top-Down Memoization | Tamamlandı |
+| Aşama 04 | Bottom-Up Tabulation ve Çözümün Yeniden Oluşturulması | Tamamlandı |
+| Aşama 05 | Doğruluk Testleri ve Karmaşıklık | Tamamlandı |
+| Aşama 06 | Mühendislik Kararı ve Doğrulama | Tamamlandı |
 
-Each stage requires approval before the next begins.
+Bir sonraki aşamaya geçilmeden önce her aşama için onay gerekir.
 
-## 13. Expected Learning Outcomes
+## 13. Beklenen Öğrenme Kazanımları
 
-Participants will be able to:
+Katılımcılar şunları yapabilecektir:
 
-- Identify overlapping subproblems and optimal substructure in a budget allocation problem.
-- Define a DP state, base cases, and a transition for 0/1 Knapsack.
-- Implement and compare top-down memoization and bottom-up tabulation.
-- Reconstruct the selected projects deterministically from the DP table.
-- Validate DP results against an independent exhaustive reference.
-- Explain why a greedy ratio heuristic can miss the optimum.
-- State O(nB) time and space and explain why it is pseudo-polynomial.
-- Choose between top-down memoization and bottom-up tabulation based on the workload.
-- Treat the result as a teaching model, not as investment advice.
+- Bütçe dağılımı probleminde overlapping subproblems ve optimal substructure'ı belirlemek.
+- 0/1 Knapsack için bir DP state'i, base case'ler ve transition tanımlamak.
+- Top-down memoization ve bottom-up tabulation uygulamak ve karşılaştırmak.
+- Seçilen projeleri DP tablosundan deterministik olarak yeniden oluşturmak.
+- DP sonuçlarını bağımsız bir exhaustive referansla doğrulamak.
+- Greedy oran heuristic'inin optimumu neden kaçırabileceğini açıklamak.
+- O(nB) zaman ve alan karmaşıklığını belirtmek ve neden pseudo-polynomial olduğunu açıklamak.
+- İş yüküne göre top-down memoization ve bottom-up tabulation arasında seçim yapmak.
+- Sonucu yatırım tavsiyesi olarak değil, bir eğitim modeli olarak ele almak.
+
+
