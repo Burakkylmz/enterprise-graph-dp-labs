@@ -1,116 +1,116 @@
-# LAB 04 — Banking Batch Job Dependency Engine
+# LAB 04 — Bankacılık Batch Job Bağımlılık Motoru
 
-## 1. Overview
+## 1. Genel Bakış
 
-| Item | Value |
+| Öğe | Değer |
 |---|---|
 | Lab | 04 |
-| Title | Banking Batch Job Dependency Engine |
-| Session | Day 01 — Session 04 |
-| Topic | DAG, Topological Sorting & Dynamic Programming on DAG |
-| Language | Python 3.12 |
-| Format | Jupyter Notebook, instructor-led |
+| Başlık | Bankacılık Batch Job Bağımlılık Motoru |
+| Oturum | Gün 01 — Oturum 04 |
+| Konu | DAG, Topological Sorting ve DAG üzerinde Dynamic Programming |
+| Dil | Python 3.12 |
+| Biçim | Jupyter Notebook, eğitmen eşliğinde |
 | Notebook | `labs/lab04/lab04_dag_dependency_engine.ipynb` |
-| Target Hands-on Duration | ~30 minutes (inside a 90-minute session); not yet validated in a real classroom |
-| Data | Fully synthetic |
+| Hedef Uygulama Süresi | ~30 dakika (90 dakikalık bir oturum içinde); gerçek bir sınıfta henüz doğrulanmadı |
+| Veri | Tamamen sentetik |
 
-This lab models End-of-Day batch jobs as a directed job dependency graph. Participants find a valid
-execution order with Kahn's Algorithm, reject cyclic dependencies, and use Dynamic Programming on
-the DAG to compute earliest start and finish times, the critical path, and the theoretical
-minimum completion time (makespan).
+Bu lab, End-of-Day batch job'larını yönlü bir iş bağımlılık grafı olarak modeller. Katılımcılar
+Kahn's Algorithm ile geçerli bir çalıştırma sırası bulur, döngüsel bağımlılıkları reddeder ve DAG
+üzerinde Dynamic Programming kullanarak en erken başlama ve bitiş zamanlarını, critical path'i ve
+teorik en kısa tamamlanma süresini (makespan) hesaplar.
 
-The lab is independent of LAB 01, LAB 02, and LAB 03. It is a teaching exercise, not a production
-job scheduler or workflow orchestration engine.
+Bu lab, LAB 01, LAB 02 ve LAB 03'ten bağımsızdır. Üretim ortamına yönelik bir
+job scheduler veya workflow orchestration motoru değil, eğitim alıştırmasıdır.
 
-## 2. Business Problem
+## 2. İş Problemi
 
-During End-of-Day processing a bank runs several batch jobs. Some jobs are independent, while
-others must wait for earlier jobs to finish.
+Bir banka, End-of-Day işlemleri sırasında birden fazla batch job çalıştırır. Bazı işler bağımsızken
+bazıları önceki işlerin bitmesini beklemelidir.
 
-The lab answers the following questions:
+Bu lab aşağıdaki soruları yanıtlar:
 
-- What is a valid execution order for dependent batch jobs?
-- Does the dependency network contain a cycle?
-- Which jobs can execute concurrently?
-- What is the earliest start time of each job?
-- What is the earliest finish time of each job?
-- What is the critical path of the batch workflow?
-- What is the minimum theoretical completion time?
-- How does dependency-aware parallel execution differ from sequential execution?
+- Bağımlı batch job'lar için geçerli bir çalıştırma sırası nedir?
+- Bağımlılık ağı döngü içeriyor mu?
+- Hangi işler eşzamanlı çalışabilir?
+- Her işin en erken başlama zamanı nedir?
+- Her işin en erken bitiş zamanı nedir?
+- Batch workflow'un critical path'i nedir?
+- Teorik en kısa tamamlanma süresi nedir?
+- Bağımlılıkları gözeten paralel çalıştırma, sıralı çalıştırmadan nasıl farklıdır?
 
-A graph with a circular dependency is not a valid DAG and is rejected for scheduling analysis.
+Döngüsel bağımlılık içeren bir graf geçerli bir DAG değildir ve scheduling analizi için reddedilir.
 
-## 3. Learning Objectives
+## 3. Öğrenme Hedefleri
 
-After this lab, participants can:
+Bu lab sonrasında katılımcılar şunları yapabilir:
 
-- Explain Directed Acyclic Graph (DAG) fundamentals and model dependencies as a graph.
-- Compute in-degree and out-degree.
-- Produce a topological ordering with Kahn's Algorithm.
-- Detect cyclic dependencies.
-- Identify dependency-aware parallel execution opportunities.
-- Apply Dynamic Programming on a DAG with vertex durations (longest path).
-- Compute earliest start time, earliest finish time, and the makespan.
-- Reconstruct a critical path.
-- State time and space complexity.
-- Make a workload-based engineering decision.
+- Directed Acyclic Graph (DAG) temellerini açıklamak ve bağımlılıkları graf olarak modellemek.
+- In-degree ve out-degree hesaplamak.
+- Kahn's Algorithm ile topological ordering üretmek.
+- Döngüsel bağımlılıkları tespit etmek.
+- Bağımlılıkları gözeten paralel çalıştırma fırsatlarını belirlemek.
+- Vertex süreleriyle DAG üzerinde Dynamic Programming uygulamak (longest path).
+- En erken başlama zamanını, en erken bitiş zamanını ve makespan'i hesaplamak.
+- Bir critical path'i yeniden oluşturmak.
+- Zaman ve alan karmaşıklığını belirtmek.
+- İş yüküne dayalı mühendislik kararı vermek.
 
-## 4. Prerequisites
+## 4. Ön Koşullar
 
-- Python basics: functions, lists, dictionaries, sets, `collections.deque`.
-- Graph vocabulary from LAB 02 (directed edge, adjacency list, BFS and queues).
-- Dynamic Programming vocabulary from LAB 03 (state, base case, transition).
-- Environment: Python 3.12, JupyterLab, NetworkX, and Matplotlib, already defined in `pyproject.toml`.
-- No dependency changes are required.
+- Python temelleri: fonksiyonlar, listeler, sözlükler, set'ler, `collections.deque`.
+- LAB 02'deki graf terimleri (directed edge, adjacency list, BFS ve queue).
+- LAB 03'teki Dynamic Programming terimleri (state, base case, transition).
+- Ortam: `pyproject.toml` içinde zaten tanımlanmış Python 3.12, JupyterLab, NetworkX ve Matplotlib.
+- Bağımlılık değişikliği gerekmez.
 
-## 5. Synthetic Dataset Contract
+## 5. Sentetik Veri Kümesi Sözleşmesi
 
-| Job ID | Job Name | Duration (minutes) | Dependencies |
+| İş ID | İş Adı | Süre (dakika) | Bağımlılıklar |
 |---|---|---:|---|
-| JOB-001 | Transaction Extraction | 10 | None |
-| JOB-002 | Balance Calculation | 15 | JOB-001 |
-| JOB-003 | Transaction Validation | 8 | JOB-001 |
-| JOB-004 | Reconciliation | 12 | JOB-002, JOB-003 |
-| JOB-005 | Risk Calculation | 9 | JOB-004 |
-| JOB-006 | Regulatory Reporting | 6 | JOB-004 |
-| JOB-007 | End-of-Day Finalization | 4 | JOB-005, JOB-006 |
+| JOB-001 | İşlem Verilerinin Çıkarılması | 10 | Yok |
+| JOB-002 | Bakiye Hesaplama | 15 | JOB-001 |
+| JOB-003 | İşlem Doğrulama | 8 | JOB-001 |
+| JOB-004 | Mutabakat | 12 | JOB-002, JOB-003 |
+| JOB-005 | Risk Hesaplama | 9 | JOB-004 |
+| JOB-006 | Düzenleyici Raporlama | 6 | JOB-004 |
+| JOB-007 | Gün Sonu Tamamlama | 4 | JOB-005, JOB-006 |
 
-Job record fields: `job_id`, `job_name`, `duration_minutes`, `dependencies`.
-Representation: `list[dict]`.
+İş kaydı alanları: `job_id`, `job_name`, `duration_minutes`, `dependencies`.
+Gösterim: `list[dict]`.
 
-Data constraints:
+Veri kısıtları:
 
-- Job identifiers are unique, case-sensitive, non-empty strings. Names are non-empty strings.
-  Whitespace-only identifiers and names are rejected.
-- Durations are strictly positive integers. Boolean durations are rejected.
-- `dependencies` is a list of job identifiers. An empty list is valid.
-- Dependency identifiers must refer to existing jobs.
-- Duplicate dependency entries and self-dependencies are rejected.
-- Multiple source jobs, multiple sink jobs, disconnected components, isolated jobs, and empty
-  datasets are valid.
-- Invalid input raises `ValueError`.
+- İş tanımlayıcıları benzersiz, büyük/küçük harfe duyarlı, boş olmayan string'lerdir. Adlar boş olmayan string'lerdir.
+  Yalnızca boşluk içeren tanımlayıcılar ve adlar reddedilir.
+- Süreler kesinlikle pozitif tam sayılardır. Boolean süreler reddedilir.
+- `dependencies`, iş tanımlayıcılarının listesidir. Boş liste geçerlidir.
+- Bağımlılık tanımlayıcıları mevcut işlere başvurmalıdır.
+- Yinelenen bağımlılık girdileri ve öz bağımlılıklar reddedilir.
+- Birden fazla source iş, birden fazla sink iş, bağlantısız bileşenler, izole işler ve boş
+  veri kümeleri geçerlidir.
+- Geçersiz girdi `ValueError` oluşturur.
 
-**Validation vs. cycle detection.** Structural input validation does not look for cycles. Indirect
-cycles (for example `A → B → C → A`) pass structural validation and must be detected and rejected
-by topological sorting. These are two distinct responsibilities.
+**Doğrulama ve cycle detection karşılaştırması.** Yapısal girdi doğrulaması döngü aramaz. Dolaylı
+döngüler (örneğin `A → B → C → A`) yapısal doğrulamadan geçer; topological sorting tarafından
+tespit edilip reddedilmelidir. Bunlar iki ayrı sorumluluktur.
 
-### Scheduling assumptions
+### Scheduling varsayımları
 
-- Job durations are known, fixed, and deterministic.
-- All source jobs are available at time zero.
-- Dependencies follow finish-to-start semantics: a job starts only after all its prerequisites
-  finish.
-- Jobs are non-preemptive.
-- Unlimited parallel execution resources are assumed, with no resource contention and no
-  communication delay.
-- There is no retry, failure, or recovery time, and there are no additional scheduling constraints.
+- İş süreleri bilinen, sabit ve deterministik değerlerdir.
+- Tüm source işler sıfır anında hazırdır.
+- Bağımlılıklar finish-to-start anlamını taşır: bir iş ancak tüm ön koşul işleri
+  bittikten sonra başlar.
+- İşler non-preemptive'dir.
+- Sınırsız paralel çalıştırma kaynağı varsayılır; kaynak çekişmesi ve
+  iletişim gecikmesi yoktur.
+- Retry, hata veya kurtarma süresi ve ek scheduling kısıtları yoktur.
 
-The earliest completion time is a **theoretical minimum makespan under these assumptions only**.
-It is not a guarantee for real banking infrastructure.
+En erken tamamlanma süresi **yalnızca bu varsayımlar altında teorik minimum makespan'dir**.
+Gerçek bankacılık altyapısı için bir garanti değildir.
 
-### Independent ground truth (approved dataset)
+### Bağımsız ground truth (onaylanmış veri kümesi)
 
-| Job ID | In-Degree | Duration | Earliest Start | Earliest Finish |
+| İş ID | In-Degree | Süre | En Erken Başlama | En Erken Bitiş |
 |---|---:|---:|---:|---:|
 | JOB-001 | 0 | 10 | 0 | 10 |
 | JOB-002 | 1 | 15 | 10 | 25 |
@@ -120,259 +120,261 @@ It is not a guarantee for real banking infrastructure.
 | JOB-006 | 1 | 6 | 37 | 43 |
 | JOB-007 | 2 | 4 | 46 | 50 |
 
-- Expected topological order (approved policy): JOB-001, JOB-002, JOB-003, JOB-004, JOB-005,
-  JOB-006, JOB-007. Other valid orders exist (for example JOB-003 before JOB-002).
-- Expected critical path: JOB-001 → JOB-002 → JOB-004 → JOB-005 → JOB-007 (10 + 15 + 12 + 9 + 4 = 50).
-  For this dataset it is the only path of length 50.
-- Total sequential execution duration: **64 minutes**.
-- Theoretical minimum makespan: **50 minutes**.
-- Theoretical duration reduction: **14 minutes** (21.875% of the sequential duration).
-- Parallel opportunities: JOB-002 and JOB-003 can start at minute 10; JOB-005 and JOB-006 can start
-  at minute 37.
+- Beklenen topological order (onaylanmış politika): JOB-001, JOB-002, JOB-003, JOB-004, JOB-005,
+  JOB-006, JOB-007. Başka geçerli sıralar da vardır (örneğin JOB-003'ün JOB-002'den önce olması).
+- Beklenen critical path: JOB-001 → JOB-002 → JOB-004 → JOB-005 → JOB-007 (10 + 15 + 12 + 9 + 4 = 50).
+  Bu veri kümesinde uzunluğu 50 olan tek path budur.
+- Toplam sıralı çalıştırma süresi: **64 dakika**.
+- Teorik minimum makespan: **50 dakika**.
+- Teorik süre azalması: **14 dakika** (sıralı sürenin %21.875'i).
+- Paralellik fırsatları: JOB-002 ve JOB-003 10. dakikada; JOB-005 ve JOB-006
+  37. dakikada başlayabilir.
 
-These values are computed from synthetic job durations. They are **not** measured execution times,
-a speedup benchmark, or a production performance improvement. A job can start as soon as all its
-predecessors finish; topological order or topological generations do not imply mandatory
-synchronous execution waves.
+Bu değerler sentetik iş sürelerinden hesaplanır. Ölçülen çalıştırma süreleri,
+hızlanma benchmark'ı veya üretim performansı iyileşmesi **değildir**. Bir iş, tüm
+predecessor'ları biter bitmez başlayabilir; topological order veya topological generation'lar
+zorunlu senkron çalıştırma dalgaları anlamına gelmez.
 
-## 6. Graph Modeling Contract
+## 6. Graf Modelleme Sözleşmesi
 
-- Directed graph; each vertex is one batch job.
-- Each directed edge is a finish-to-start dependency, directed from the prerequisite job to the
-  dependent job.
-- Job durations are **vertex weights**, not edge weights.
-- Every job is a vertex in the adjacency list, including terminal and isolated jobs.
-- Neighbor lists are deterministic and sorted by job identifier.
-- Primary representation: `dict[str, list[str]]`. Additional structures: an in-degree mapping and a
-  job duration mapping.
-- Graph construction and scheduling calculations must not mutate the original dataset.
+- Yönlü graf; her vertex bir batch job'dır.
+- Her directed edge, ön koşul işten bağımlı işe yönelen bir
+  finish-to-start bağımlılığıdır.
+- İş süreleri edge weight değil, **vertex weight**'tir.
+- Terminal ve izole işler dahil her iş adjacency list'te bir vertex'tir.
+- Komşu listeleri deterministiktir ve iş tanımlayıcısına göre sıralıdır.
+- Birincil gösterim: `dict[str, list[str]]`. Ek yapılar: in-degree eşlemesi ve
+  iş süresi eşlemesi.
+- Graf oluşturma ve scheduling hesaplamaları özgün veri kümesini değiştirmemelidir.
 
-Expected size for the approved dataset: 7 vertices, 8 directed edges, 1 source (JOB-001), and
+Onaylanmış veri kümesi için beklenen boyut: 7 vertex, 8 directed edge, 1 source (JOB-001) ve
 1 sink (JOB-007).
 
-## 7. Algorithm Selection
+## 7. Algoritma Seçimi
 
-### Function contracts
+### Fonksiyon sözleşmeleri
 
-| Function | Returns |
+| Fonksiyon | Döndürdüğü değer |
 |---|---|
-| `validate_job_inputs(jobs: list[dict]) -> None` | Nothing; raises `ValueError` for structurally invalid input |
-| `build_dependency_graph(jobs: list[dict])` | `(graph, in_degree, durations)`: adjacency list, in-degree mapping, duration mapping |
-| `topological_sort(graph, in_degree) -> list[str]` | A topological order; raises `ValueError` for a cyclic graph |
+| `validate_job_inputs(jobs: list[dict]) -> None` | Hiçbir şey; yapısal olarak geçersiz girdide `ValueError` oluşturur |
+| `build_dependency_graph(jobs: list[dict])` | `(graph, in_degree, durations)`: adjacency list, in-degree eşlemesi, süre eşlemesi |
+| `topological_sort(graph, in_degree) -> list[str]` | Topological order; döngüsel grafta `ValueError` oluşturur |
 | `compute_earliest_schedule(graph, in_degree, durations)` | `(earliest_start, earliest_finish, critical_predecessor, makespan)` |
-| `reconstruct_critical_path(critical_predecessor, earliest_finish) -> list[str]` | One critical path in forward execution order |
+| `reconstruct_critical_path(critical_predecessor, earliest_finish) -> list[str]` | İleri çalıştırma sırasında bir critical path |
 | `exhaustive_critical_path_reference(jobs: list[dict])` | `(reference_makespan, reference_critical_path, enumerated_path_count)` |
 
-**Preconditions:** the graph, in-degree, and duration mappings come from `build_dependency_graph`
-or satisfy the same structural contract (every edge endpoint exists, adjacency lists are sorted,
-in-degrees equal the incoming edge counts). The algorithms do not re-validate them on every call.
-`compute_earliest_schedule` runs `topological_sort` once on entry, so a cyclic graph raises
-`ValueError` before any time is calculated. The exhaustive reference is a correctness oracle for
-small datasets only.
+**Ön koşullar:** graf, in-degree ve süre eşlemeleri `build_dependency_graph` çıktısı olmalı
+veya aynı yapısal sözleşmeyi karşılamalıdır (her edge endpoint mevcut, adjacency list'ler sıralı,
+in-degree'ler gelen edge sayısına eşit). Algoritmalar bunları her çağrıda yeniden doğrulamaz.
+`compute_earliest_schedule`, girişte `topological_sort` fonksiyonunu bir kez çalıştırır; dolayısıyla
+döngüsel graf herhangi bir zaman hesaplanmadan önce `ValueError` oluşturur. Exhaustive referans,
+yalnızca küçük veri kümeleri için doğruluk oracle'ıdır.
 
-### Kahn's Algorithm (topological sorting and cycle detection)
+### Kahn's Algorithm (topological sorting ve cycle detection)
 
-- Compute or copy the in-degree mapping; do not mutate the original graph or in-degree mapping.
-- Initialize a `collections.deque` with the zero-in-degree vertices, sorted by job identifier.
-- FIFO queue; process outgoing neighbors in sorted order; append newly eligible vertices.
-- Each vertex is processed at most once.
-- Empty graph produces an empty order.
-- If fewer vertices are processed than the graph contains, raise `ValueError` for a cyclic
-  dependency graph. The unprocessed vertices may include cycle members **and** vertices blocked by
-  a cycle, so they are not a list of cycle members.
+- In-degree eşlemesini hesaplayın veya kopyalayın; özgün grafı veya in-degree eşlemesini değiştirmeyin.
+- İş tanımlayıcısına göre sıralanmış sıfır in-degree vertex'lerle bir `collections.deque` başlatın.
+- FIFO queue; giden komşuları sıralı işleyin; yeni uygun hale gelen vertex'leri sona ekleyin.
+- Her vertex en fazla bir kez işlenir.
+- Boş graf boş sıra üretir.
+- Graftaki vertex sayısından daha az vertex işlenirse döngüsel
+  bağımlılık grafı için `ValueError` oluşturun. İşlenmeyen vertex'ler hem döngü üyelerini **hem de**
+  döngünün engellediği vertex'leri içerebilir; dolayısıyla bunlar döngü üyelerinin listesi değildir.
 
-**Deterministic ordering policy:** sorted initial zero-in-degree vertices, sorted adjacency lists,
-and a FIFO queue. This is deterministic, but it does not guarantee the globally lexicographically
-smallest topological order for every graph. A topological order alone is not an execution schedule.
+**Deterministik sıralama politikası:** başlangıçtaki sıfır in-degree vertex'ler sıralı, adjacency list'ler sıralı
+ve queue FIFO'dur. Bu deterministiktir; ancak her graf için global olarak lexicographic açıdan
+en küçük topological order'ı garanti etmez. Topological order tek başına çalıştırma çizelgesi değildir.
 
-### Dynamic Programming on the DAG
+### DAG üzerinde Dynamic Programming
 
-State: `ES(v)` earliest start, `EF(v)` earliest finish, `duration(v)` known.
+State: `ES(v)` en erken başlama, `EF(v)` en erken bitiş; `duration(v)` biliniyor.
 
 - Source vertex `v`: `ES(v) = 0`, `EF(v) = duration(v)`.
-- Non-source vertex `v`: `ES(v) = max(EF(u))` over all predecessors `u`, and
+- Source olmayan vertex `v`: tüm predecessor `u` değerleri üzerinde `ES(v) = max(EF(u))` ve
   `EF(v) = ES(v) + duration(v)`.
-- Makespan: the maximum `EF` over all jobs (0 for an empty graph).
+- Makespan: tüm işler üzerindeki en büyük `EF` (boş graf için 0).
 
-A topological order guarantees that predecessor states are computed before the dependent vertex.
-The implementation uses iterative forward propagation: every edge passes the prerequisite's
-earliest finish to the dependent job's earliest start.
+Topological order, predecessor state'lerinin bağımlı vertex'ten önce hesaplanmasını garanti eder.
+Uygulama iteratif forward propagation kullanır: her edge, ön koşul işin
+en erken bitişini bağımlı işin en erken başlangıcına aktarır.
 
-### Critical path reconstruction
+### Critical path'in yeniden oluşturulması
 
-The critical path is a dependency path with the maximum total vertex duration. It is not a new
-optimization algorithm.
+Critical path, toplam vertex süresi en yüksek olan bağımlılık path'idir. Yeni bir
+optimizasyon algoritması değildir.
 
-- Keep a critical predecessor for each job. Update it when a predecessor gives a strictly larger
-  earliest finish; when finish times are equal, keep the lexicographically smaller predecessor
-  identifier.
-- Select the terminal job with the maximum earliest finish; ties choose the lexicographically
-  smaller identifier.
-- Follow predecessor references back and return the path in forward execution order (empty for an
-  empty graph).
+- Her iş için bir critical predecessor saklayın. Bir predecessor kesinlikle daha büyük
+  en erken bitiş verdiğinde bunu güncelleyin; bitiş zamanları eşitse lexicographic açıdan daha küçük
+  predecessor tanımlayıcısını tutun.
+- En büyük en erken bitişe sahip terminal işi seçin; eşitlikte lexicographic açıdan
+  daha küçük tanımlayıcıyı seçin.
+- Predecessor başvurularını geriye izleyin ve path'i ileri çalıştırma sırasında döndürün
+  (boş graf için boş).
 
-This tie-breaking only makes the selection deterministic. Several critical paths may exist, and the
-policy does not enumerate them. Latest start/finish, total float, and a full Critical Path Method
-backward pass are out of scope.
+Bu tie-breaking yalnızca seçimi deterministik yapar. Birden fazla critical path bulunabilir ve
+politika bunları enumerate etmez. En geç başlama/bitiş, total float ve tam Critical Path Method
+backward pass kapsam dışıdır.
 
-### Independent reference validation strategy
+### Bağımsız referans doğrulama stratejisi
 
-NetworkX serves only as an independent reference, never as a replacement for the custom Kahn and
-DAG DP implementations. The reference graph is built directly from the original job records. It
-checks DAG validity, topological-order validity (every dependency edge goes forward), cycle
-rejection, and the makespan. For the makespan, `exhaustive_critical_path_reference` enumerates the
-source-to-sink paths of a small DAG with `nx.all_simple_paths` and sums the vertex durations. It
-does not call the custom graph builder, Kahn, DP, or reconstruction functions, and NetworkX's
-edge-weighted longest-path functions are not applied to this vertex-weighted problem. Because
-several valid topological orders exist, exact equality with an arbitrary NetworkX order is not
-required.
+NetworkX yalnızca bağımsız referans görevi görür; özel Kahn ve
+DAG DP uygulamalarının yerini asla almaz. Referans graf doğrudan özgün iş kayıtlarından oluşturulur.
+DAG geçerliliğini, topological order geçerliliğini (her bağımlılık edge'i ileri gider), cycle
+reddini ve makespan'i kontrol eder. Makespan için `exhaustive_critical_path_reference`,
+küçük DAG'ın source-to-sink path'lerini `nx.all_simple_paths` ile enumerate edip vertex sürelerini toplar.
+Özel graf oluşturucu, Kahn, DP veya yeniden oluşturma fonksiyonlarını çağırmaz; NetworkX'in
+edge-weighted longest-path fonksiyonları bu vertex-weighted probleme uygulanmaz. Birden fazla
+geçerli topological order bulunduğundan, rastgele bir NetworkX sırasıyla tam eşitlik
+aranmaz.
 
-Among equal-duration paths the reference prefers the lexicographically smaller **reversed path
-tuple**: the comparison starts at the terminal vertex and then compares predecessor identifiers
-backward. This matches the custom rules (smaller terminal identifier, then smaller critical
-predecessor identifier) and is not the globally lexicographically smallest forward path. A small
-fixture with two equal-length critical paths (`A → Z → T` and `B → C → T`) separates the two
-orderings.
+Eşit süreli path'ler arasında referans, lexicographic açıdan daha küçük **ters path
+tuple'ını** tercih eder: karşılaştırma terminal vertex'ten başlar, ardından predecessor tanımlayıcılarını
+geriye doğru karşılaştırır. Bu, özel kurallarla eşleşir (daha küçük terminal tanımlayıcısı, sonra daha küçük critical
+predecessor tanımlayıcısı); global olarak lexicographic açıdan en küçük ileri path değildir. Eşit
+uzunlukta iki critical path içeren küçük fixture (`A → Z → T` ve `B → C → T`) bu iki
+sıralamayı ayırır.
 
-### Complexity contract
+### Karmaşıklık sözleşmesi
 
-`V` is the number of jobs, `E` the number of dependencies, and `Z` the number of initial
-zero-in-degree vertices. Bounds assume expected constant-time dictionary and set operations and
-constant-cost identifier comparisons.
+`V` iş sayısı, `E` bağımlılık sayısı, `Z` başlangıçtaki
+sıfır in-degree vertex sayısıdır. Sınırlar, beklenen sabit zamanlı sözlük ve set işlemleriyle
+sabit maliyetli tanımlayıcı karşılaştırmalarını varsayar.
 
-| Component | Time | Auxiliary / extra space |
+| Bileşen | Zaman | Yardımcı / ek alan |
 |---|---|---|
-| Structural input validation | O(V + E) expected | O(V) |
-| Graph construction (before sorting) | O(V + E) expected | O(V + E) graph storage |
-| Deterministic sorting (identifiers and adjacency lists) | O(V log V + E log V) | — |
-| Kahn's Algorithm (complete function) | O(V + E + Z log Z) | O(V), plus O(V) output |
-| DAG DP forward propagation (given a topological order) | O(V + E) | O(V) state storage |
-| `compute_earliest_schedule` (includes Kahn once) | O(V + E + Z log Z) | O(V) |
-| Critical path reconstruction | O(V) worst case | O(V) output |
-| Path-enumeration reference | exponential in the worst case | O(V) current path, plus the reference graph |
+| Yapısal girdi doğrulaması | Beklenen O(V + E) | O(V) |
+| Graf oluşturma (sıralamadan önce) | Beklenen O(V + E) | O(V + E) graf depolaması |
+| Deterministik sıralama (tanımlayıcılar ve adjacency list'ler) | O(V log V + E log V) | — |
+| Kahn's Algorithm (tam fonksiyon) | O(V + E + Z log Z) | O(V), ayrıca O(V) çıktı |
+| DAG DP forward propagation (topological order verildiğinde) | O(V + E) | O(V) state depolaması |
+| `compute_earliest_schedule` (Kahn'ı bir kez içerir) | O(V + E + Z log Z) | O(V) |
+| Critical path'in yeniden oluşturulması | En kötü durumda O(V) | O(V) çıktı |
+| Path-enumeration referansı | En kötü durumda exponential | O(V) mevcut path, ayrıca referans graf |
 
-The complete custom pipeline (validation, construction with sorting, Kahn, DP, and reconstruction)
-is O((V + E) log V) in the worst case for V ≥ 2, with O(V + E) storage; an empty or single-vertex
-graph needs constant work. Visualization, the exhaustive reference, and the notebook assertions are
-not part of that bound. Path enumeration is used only on small validation fixtures. No empirical
-performance benchmark is performed.
+Tam özel işlem hattı (doğrulama, sıralamayla oluşturma, Kahn, DP ve yeniden oluşturma),
+V ≥ 2 için en kötü durumda O((V + E) log V) ve O(V + E) depolamadır; boş veya tek vertex'li
+graf sabit iş gerektirir. Görselleştirme, exhaustive referans ve notebook assertion'ları
+bu sınırın parçası değildir. Path enumeration yalnızca küçük doğrulama fixture'larında kullanılır. Ampirik
+performans benchmark'ı yapılmaz.
 
-## 8. Notebook Structure
+## 8. Notebook Yapısı
 
-| Section | Topic |
+| Bölüm | Konu |
 |---|---|
-| 00 | Learning Objectives & Business Problem |
-| 01 | Synthetic Batch Job Dataset |
-| 02 | DAG Modeling & In-Degree |
+| 00 | Öğrenme Hedefleri ve İş Problemi |
+| 01 | Sentetik Batch Job Veri Kümesi |
+| 02 | DAG Modellemesi ve In-Degree |
 | 03 | Kahn's Topological Sorting |
 | 04 | Cycle Detection |
-| 05 | Dynamic Programming on DAG |
-| 06 | Critical Path & Schedule Visualization |
-| 07 | Correctness & Complexity Analysis |
-| 08 | Engineering Decision |
+| 05 | DAG üzerinde Dynamic Programming |
+| 06 | Critical Path ve Çizelge Görselleştirmesi |
+| 07 | Doğruluk ve Karmaşıklık Analizi |
+| 08 | Mühendislik Kararı |
 
-Notebook path: `labs/lab04/lab04_dag_dependency_engine.ipynb`.
-Target size: 25–35 cells in total, about 15–20 of them executable code cells. The final notebook
-has 33 cells (15 Markdown, 18 code) and three short student exercises.
+Notebook yolu: `labs/lab04/lab04_dag_dependency_engine.ipynb`.
+Hedef boyut: toplam 25–35 hücre; yaklaşık 15–20'si çalıştırılabilir kod hücresi. Son notebook
+33 hücre (15 Markdown, 18 kod) ve üç kısa öğrenci alıştırması içerir.
 
-### Running the notebook
+### Notebook'u çalıştırma
 
-From the repository root, with the project environment installed (`uv sync`):
+Proje ortamı kurulu olarak (`uv sync`), repository kök dizininden:
 
 ```text
 uv run jupyter lab labs/lab04/lab04_dag_dependency_engine.ipynb
 ```
 
-Run the cells from top to bottom ("Restart & Run All"); later cells reuse earlier variables.
-For a headless run:
+Hücreleri yukarıdan aşağıya çalıştırın ("Restart & Run All"); sonraki hücreler önceki değişkenleri yeniden kullanır.
+Headless çalıştırma için:
 
 ```text
 uv run jupyter nbconvert --to notebook --execute labs/lab04/lab04_dag_dependency_engine.ipynb --output-dir <directory outside the repository>
 ```
 
-The committed notebook keeps its outputs cleared.
+Commit edilmiş notebook'un çıktıları temiz tutulur.
 
-The final notebook must read as a completed classroom deliverable: it must **not** contain
-development-stage language.
+Son notebook tamamlanmış bir sınıf materyali gibi okunmalıdır: geliştirme
+aşamasına özgü ifadeler **içermemelidir**.
 
-## 9. Scope Constraints
+## 9. Kapsam Kısıtları
 
-- ~30-minute guided implementation, led by the instructor (target duration only).
-- Participants are not expected to write all code from scratch.
-- Small static synthetic dataset (7 jobs), plus tiny fixtures for edge cases.
-- Two or three short student exercises.
-- Basic assertion-based correctness validation and concise complexity analysis.
-- Independent execution from a clean kernel; no dependency on previous LABs.
-- No new dependencies, and no new architecture, design patterns, or class hierarchies.
+- Eğitmen eşliğinde ~30 dakikalık rehberli uygulama (yalnızca hedef süre).
+- Katılımcıların tüm kodu sıfırdan yazması beklenmez.
+- Küçük, statik, sentetik veri kümesi (7 iş), ayrıca edge case'ler için çok küçük fixture'lar.
+- İki veya üç kısa öğrenci alıştırması.
+- Temel assertion tabanlı doğruluk doğrulaması ve kısa karmaşıklık analizi.
+- Temiz kernel'dan bağımsız çalıştırma; önceki LAB'lara bağımlılık yoktur.
+- Yeni bağımlılık, yeni mimari, design pattern veya sınıf hiyerarşisi yoktur.
 
-## 10. Out of Scope
+## 10. Kapsam Dışı
 
-- Production batch job execution
-- Actual concurrent or asynchronous task execution
-- Threading and multiprocessing
-- Distributed workflow execution
+- Üretim ortamında batch job çalıştırma
+- Gerçek eşzamanlı veya asenkron görev çalıştırma
+- Threading ve multiprocessing
+- Dağıtık workflow çalıştırma
 - Resource-constrained scheduling
-- Worker pool optimization
+- Worker pool optimizasyonu
 - Priority scheduling
-- Real-time scheduling decisions
-- Production-scale runtime and memory validation
-- Retry and failure recovery mechanisms
-- Apache Airflow or other orchestration integrations
-- Full Critical Path Method backward pass
-- Latest start and latest finish calculations
-- Slack and total float calculations
-- Enumeration of every critical path
-- DFS-based topological sorting implementation
+- Gerçek zamanlı scheduling kararları
+- Üretim ölçeğinde çalışma süresi ve bellek doğrulaması
+- Retry ve hata kurtarma mekanizmaları
+- Apache Airflow veya diğer orchestration entegrasyonları
+- Tam Critical Path Method backward pass
+- En geç başlama ve en geç bitiş hesaplamaları
+- Slack ve total float hesaplamaları
+- Her critical path'in enumeration'ı
+- DFS tabanlı topological sorting uygulaması
 - Strongly connected components
-- Dijkstra and Bellman-Ford
-- Large-scale synthetic graph generation
-- Execution time benchmarks
+- Dijkstra ve Bellman-Ford
+- Büyük ölçekli sentetik graf üretimi
+- Çalıştırma süresi benchmark'ları
 - Memory profiling
-- API and database integration
-- New dependencies
-- Infrastructure changes
+- API ve veritabanı entegrasyonu
+- Yeni bağımlılıklar
+- Altyapı değişiklikleri
 
-## 11. Acceptance Criteria
+## 11. Kabul Kriterleri
 
-| # | Criterion | Validation method |
+| # | Kriter | Doğrulama yöntemi |
 |---|---|---|
-| AC-1 | Structural input validation rejects invalid job records and invalid dependencies | Assert `ValueError` for duplicate IDs, blank IDs or names, non-positive, non-integer, or boolean durations, unknown, duplicate, or self dependencies |
-| AC-2 | Graph representation contains all expected vertices and directed edges | Assert 7 vertices, 8 edges, 1 source, 1 sink, and the expected sorted neighbor lists |
-| AC-3 | In-degree mapping matches the independent expected values | Compare with the in-degree column of the ground truth table |
-| AC-4 | Kahn's Algorithm returns a valid deterministic topological order for the approved dataset | Assert the expected order and that every dependency edge goes forward |
-| AC-5 | Cyclic dependency graphs raise `ValueError` | Direct and indirect cycle fixtures |
-| AC-6 | Earliest start and earliest finish times match the independent ground truth | Compare with the ES/EF columns of the ground truth table |
-| AC-7 | Theoretical makespan equals 50 minutes | Assert 50 |
-| AC-8 | Reconstructed critical path matches the expected path and total duration | Assert JOB-001 → JOB-002 → JOB-004 → JOB-005 → JOB-007 and duration 50 |
-| AC-9 | Dependency feasibility is preserved for every scheduled job | Assert each job's start ≥ the finish of every prerequisite |
-| AC-10 | Multiple sources, multiple sinks, isolated jobs, disconnected components, empty graphs, and equal-duration critical paths are handled correctly | Small hand-computed fixtures |
-| AC-11 | Independent NetworkX reference validation confirms DAG validity and optimal makespan | Compare with NetworkX DAG checks and small-DAG path enumeration |
-| AC-12 | Original dataset, adjacency list, and in-degree mapping remain unchanged after algorithm execution | Compare deep copies before and after |
-| AC-13 | Notebook executes successfully from a clean kernel without running previous LABs | Clean-kernel execution with `jupyter nbconvert --execute` |
-| AC-14 | Notebook remains within the approved classroom scope | Cell counts within the Section 8 targets; no Section 10 items present |
+| AC-1 | Yapısal girdi doğrulaması geçersiz iş kayıtlarını ve bağımlılıkları reddeder | Yinelenen ID'ler, boş ID veya adlar, pozitif olmayan, tam sayı olmayan veya boolean süreler, bilinmeyen, yinelenen veya öz bağımlılıklar için `ValueError` oluştuğunu assert edin |
+| AC-2 | Graf gösterimi beklenen tüm vertex ve directed edge'leri içerir | 7 vertex, 8 edge, 1 source, 1 sink ve beklenen sıralı komşu listelerini assert edin |
+| AC-3 | In-degree eşlemesi bağımsız beklenen değerlerle eşleşir | Ground truth tablosunun in-degree sütunuyla karşılaştırın |
+| AC-4 | Kahn's Algorithm, onaylanmış veri kümesi için geçerli deterministik topological order döndürür | Beklenen sırayı ve her bağımlılık edge'inin ileri gittiğini assert edin |
+| AC-5 | Döngüsel bağımlılık grafları `ValueError` oluşturur | Doğrudan ve dolaylı cycle fixture'ları |
+| AC-6 | En erken başlama ve bitiş zamanları bağımsız ground truth ile eşleşir | Ground truth tablosunun ES/EF sütunlarıyla karşılaştırın |
+| AC-7 | Teorik makespan 50 dakikadır | 50 değerini assert edin |
+| AC-8 | Yeniden oluşturulan critical path beklenen path ve toplam süreyle eşleşir | JOB-001 → JOB-002 → JOB-004 → JOB-005 → JOB-007 ve 50 süre değerini assert edin |
+| AC-9 | Çizelgelenen her iş için bağımlılık feasibility'si korunur | Her işin başlangıcı ≥ her ön koşulun bitişi koşulunu assert edin |
+| AC-10 | Birden fazla source, birden fazla sink, izole işler, bağlantısız bileşenler, boş graflar ve eşit süreli critical path'ler doğru işlenir | Elle hesaplanmış küçük fixture'lar |
+| AC-11 | Bağımsız NetworkX referans doğrulaması DAG geçerliliğini ve optimal makespan'i onaylar | NetworkX DAG kontrolleri ve küçük DAG path enumeration ile karşılaştırın |
+| AC-12 | Algoritma çalıştıktan sonra özgün veri kümesi, adjacency list ve in-degree eşlemesi değişmeden kalır | Öncesi ve sonrası deep copy'leri karşılaştırın |
+| AC-13 | Notebook, önceki LAB'lar çalıştırılmadan temiz kernel'dan başarıyla çalışır | `jupyter nbconvert --execute` ile temiz kernel'da çalıştırma |
+| AC-14 | Notebook onaylanmış sınıf kapsamı içinde kalır | Hücre sayıları Bölüm 8 hedefleri içinde; Bölüm 10 öğeleri mevcut değil |
 
-## 12. Development Roadmap
+## 12. Geliştirme Yol Haritası
 
-| Stage | Description | Status |
+| Aşama | Açıklama | Durum |
 |---|---|---|
-| Stage 01 | Business Problem & Scope | Completed |
-| Stage 02 | Synthetic Dataset & DAG Modeling | Completed |
-| Stage 03 | Topological Sorting & Cycle Detection | Completed |
-| Stage 04 | DAG Dynamic Programming & Critical Path Visualization | Completed |
-| Stage 05 | Correctness Testing & Complexity | Completed |
-| Stage 06 | Engineering Decision & Validation | Completed |
+| Aşama 01 | İş Problemi ve Kapsam | Tamamlandı |
+| Aşama 02 | Sentetik Veri Kümesi ve DAG Modellemesi | Tamamlandı |
+| Aşama 03 | Topological Sorting ve Cycle Detection | Tamamlandı |
+| Aşama 04 | DAG Dynamic Programming ve Critical Path Görselleştirmesi | Tamamlandı |
+| Aşama 05 | Doğruluk Testleri ve Karmaşıklık | Tamamlandı |
+| Aşama 06 | Mühendislik Kararı ve Doğrulama | Tamamlandı |
 
-Each stage requires approval before the next begins.
+Bir sonraki aşamaya geçilmeden önce her aşama için onay gerekir.
 
-## 13. Expected Learning Outcomes
+## 13. Beklenen Öğrenme Kazanımları
 
-Participants will be able to:
+Katılımcılar şunları yapabilecektir:
 
-- Model batch job dependencies as a directed acyclic graph.
-- Produce and explain a deterministic topological order with Kahn's Algorithm.
-- Reject cyclic dependency graphs and explain why unprocessed vertices are not necessarily cycle members.
-- Compute earliest start and finish times with Dynamic Programming on a DAG.
-- Reconstruct a critical path and read the theoretical makespan.
-- Distinguish a topological order from an execution schedule, and dependency-aware parallelism from sequential execution.
-- State the complexity of each phase, including the separate cost of sorting.
-- Treat the results as theoretical values under stated assumptions, not as measured performance.
+- Batch job bağımlılıklarını directed acyclic graph olarak modellemek.
+- Kahn's Algorithm ile deterministik topological order üretmek ve açıklamak.
+- Döngüsel bağımlılık graflarını reddetmek ve işlenmeyen vertex'lerin neden mutlaka döngü üyesi olmadığını açıklamak.
+- DAG üzerinde Dynamic Programming ile en erken başlama ve bitiş zamanlarını hesaplamak.
+- Bir critical path'i yeniden oluşturmak ve teorik makespan'i okumak.
+- Topological order ile çalıştırma çizelgesini, bağımlılıkları gözeten paralellik ile sıralı çalıştırmayı ayırt etmek.
+- Sıralamanın ayrı maliyeti dahil her aşamanın karmaşıklığını belirtmek.
+- Sonuçları ölçülmüş performans olarak değil, belirtilen varsayımlar altındaki teorik değerler olarak ele almak.
+
+
